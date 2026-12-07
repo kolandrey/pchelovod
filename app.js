@@ -190,6 +190,40 @@ function renderYear(){
     '<span><i class="dot" style="background:#b5533c;border-radius:0;width:2px;height:11px"></i>сегодня</span>';
 }
 
+// ================= медоносы =================
+var pState={type:'all',sort:'honey'};
+function num(n){return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,' ');}
+function renderPlants(){
+  var list=PLANTS.filter(function(p){return pState.type==='all'||p.t===pState.type;}).slice();
+  if(pState.sort==='honey')list.sort(function(a,b){return (b.from+b.to)-(a.from+a.to);});
+  else if(pState.sort==='bloom')list.sort(function(a,b){return a.m[0]-b.m[0]||a.m[1]-b.m[1];});
+  else list.sort(function(a,b){return a.n.localeCompare(b.n,'ru');});
+  $('plantList').innerHTML=list.map(function(p){
+    var c=PLANT_TYPES[p.t].color;
+    return '<div class="card plant"><div class="p-name">'+p.n+'</div><div class="p-val">'+p.from+'–'+p.to+' <small>кг/га</small></div>'+
+      '<div class="p-track"><div class="p-bar" style="left:'+(p.from/10)+'%;width:'+((p.to-p.from)/10)+'%;background:'+c+'"></div></div>'+
+      '<div class="p-meta">Цветёт: '+p.bloom+'. '+p.note+'</div></div>';
+  }).join('');
+  $('plantLegend').innerHTML=Object.keys(PLANT_TYPES).map(function(k){return '<span><i class="dot" style="background:'+PLANT_TYPES[k].color+'"></i>'+PLANT_TYPES[k].name+'</span>';}).join('')+'<span>шкала: 0–1000 кг/га</span>';
+}
+function renderCalc(){
+  var p=PLANTS[+$('calcPlant').value],ha=parseFloat(String($('calcHa').value).replace(',','.'));
+  if(!p||!(ha>0)){$('calcOut').textContent='Укажите площадь.';return;}
+  var a=p.from*ha,b=p.to*ha;
+  $('calcOut').innerHTML='Запас нектара в пересчёте на мёд: <b>'+num(a)+'–'+num(b)+' кг</b>.<br>'+
+    'Пчёлы обычно берут от трети до половины запаса: <b>'+num(a/3)+'–'+num(b/2)+' кг</b> на всю пасеку.';
+}
+(function(){
+  $('pType').innerHTML='<option value="all">Все медоносы</option>'+Object.keys(PLANT_TYPES).map(function(k){return '<option value="'+k+'">'+PLANT_TYPES[k].name+'</option>';}).join('');
+  var idx=PLANTS.map(function(p,i){return i;}).sort(function(a,b){return PLANTS[a].n.localeCompare(PLANTS[b].n,'ru');});
+  $('calcPlant').innerHTML=idx.map(function(i){return '<option value="'+i+'">'+PLANTS[i].n+'</option>';}).join('');
+  $('pType').addEventListener('change',function(){pState.type=this.value;renderPlants();});
+  $('pSort').addEventListener('change',function(){pState.sort=this.value;renderPlants();});
+  $('calcPlant').addEventListener('change',renderCalc);
+  $('calcHa').addEventListener('input',renderCalc);
+  renderPlants();renderCalc();
+})();
+
 // ================= журнал пасеки =================
 function hive(id){return st.hives.filter(function(x){return x.id===id;})[0];}
 function hiveRecs(id){
@@ -450,6 +484,10 @@ function sure(b){ // удаление в два нажатия
 }
 var ACT={
   closeDlg:function(){closeDlg();},
+  calView:function(id){
+    $('paneM').hidden=id!=='m';$('paneY').hidden=id!=='y';
+    Array.prototype.forEach.call($('calSeg').children,function(b){b.classList.toggle('on',b.getAttribute('data-id')===id);});
+  },
   addHive:function(){hiveDlg();},
   editHive:function(id){hiveDlg(hive(id));},
   openHive:function(id){st.open=id;renderJournal();window.scrollTo(0,0);},

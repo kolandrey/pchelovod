@@ -81,6 +81,19 @@ nav button.on{color:var(--brown);font-weight:700}
 nav button.on svg{stroke:var(--gold)}
 section{display:none} section.on{display:block}
 .task.own{border-left:4px solid var(--lilac)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:0 0 10px}
+.seg button{border:0;background:var(--card);padding:8px 16px;min-height:40px;cursor:pointer}
+.seg button.on{background:var(--brown);color:#fff8e8}
+.plant{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:baseline;padding:12px 16px}
+.p-name{font:700 16.500px/1.3 var(--serif)}
+.p-val{font-weight:700;color:var(--brown);white-space:nowrap}
+.p-val small{font-weight:400;color:var(--muted)}
+.p-track{grid-column:1/-1;position:relative;height:8px;border-radius:4px;background:#efe3cb;margin:6px 0 4px}
+.p-bar{position:absolute;top:0;height:8px;border-radius:4px;min-width:6px}
+.p-meta{grid-column:1/-1;font-size:13.500px;color:var(--muted)}
+.calc label{display:block;font-size:13px;color:var(--muted)}
+.calc select,.calc input{display:block;width:100%;margin-top:3px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:#fff;min-height:42px}
+#calcOut b{font-family:var(--serif);font-size:18px;color:var(--brown)}
 .install{background:#eef4e2;border-color:#c9dba9}
 .install ol,#installHelp ol{margin:6px 0 4px;padding-left:22px;font-size:14.5px}
 .install .row{margin:8px 0 0}
@@ -141,15 +154,34 @@ footer a{color:var(--brown)}
   </section>
 
   <section id="v-month">
-    <h2>Работы по месяцам <small id="yearLbl"></small></h2>
-    <div class="months" id="months"></div>
-    <div id="monthList"></div>
+    <h2>Календарь работ <small id="yearLbl"></small></h2>
+    <div class="seg" id="calSeg"><button data-act="calView" data-id="m" class="on">По месяцам</button><button data-act="calView" data-id="y">Весь год</button></div>
+    <div id="paneM"><div class="months" id="months"></div><div id="monthList"></div></div>
+    <div id="paneY" hidden><div class="card gantt" id="gantt"></div><div class="legend" id="legend"></div></div>
   </section>
 
-  <section id="v-year">
-    <h2>Год на одном листе</h2>
-    <div class="card gantt" id="gantt"></div>
-    <div class="legend" id="legend"></div>
+  <section id="v-plants">
+    <h2>Медоносы <small>кг мёда с гектара</small></h2>
+    <div class="row">
+      <select id="pType" aria-label="Группа растений"></select>
+      <select id="pSort" aria-label="Порядок">
+        <option value="honey">Сначала самые медоносные</option>
+        <option value="bloom">По срокам цветения</option>
+        <option value="name">По алфавиту</option>
+      </select>
+    </div>
+    <div class="legend" id="plantLegend" style="margin:0 0 6px"></div>
+    <div id="plantList"></div>
+    <div class="card set">
+      <h3>Расчёт по площади</h3>
+      <p>Сколько мёда может дать массив медоноса.</p>
+      <div class="grid2 calc">
+        <label>Культура<select id="calcPlant"></select></label>
+        <label>Площадь, га<input id="calcHa" type="number" min="0" max="100000" step="0.1" value="1" inputmode="decimal"></label>
+      </div>
+      <p id="calcOut" style="margin-top:12px"></p>
+    </div>
+    <p class="hint">Цифры — справочные диапазоны для сплошного массива в благоприятный год. Фактический взяток зависит от погоды, почвы, сорта и возраста посадок; сроки цветения даны для основных районов произрастания.</p>
   </section>
 
   <section id="v-journal"><div id="journal"></div></section>
@@ -220,9 +252,9 @@ footer a{color:var(--brown)}
 <nav aria-label="Разделы">
   <div class="wrap">
     <button data-v="today" class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>Сегодня</button>
-    <button data-v="month"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Месяц</button>
-    <button data-v="year"><svg viewBox="0 0 24 24"><path d="M4 7h9M7 12h12M4 17h7"/></svg>Год</button>
+    <button data-v="month"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Календарь</button>
     <button data-v="journal"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M9 9h6M9 13h6"/></svg>Журнал</button>
+    <button data-v="plants"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="2.2"/><path d="M12 6.8V3.5M14 8l2.8-1.7M14 10l2.8 1.7M12 11.200v3.300M10 10l-2.8 1.700M10 8L7.200 6.300M12 14.500V21M12 18c-2 0-3.500-1-4-3M12 19c2 0 3.500-1 4-3"/></svg>Медоносы</button>
     <button data-v="set"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 0112 0c0 6 2 7 2 7H4s2-1 2-7zM10 20a2 2 0 004 0"/></svg>Сигнал</button>
   </div>
 </nav>
