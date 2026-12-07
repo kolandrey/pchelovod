@@ -1,0 +1,513 @@
+(function(){
+'use strict';
+var MONTHS=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+var MGEN=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+var MSHORT=['Я','Ф','М','А','М','И','И','А','С','О','Н','Д'];
+var CUM=[0,31,59,90,120,151,181,212,243,273,304,334];
+var DAY=86400000;
+var KINDS={check:'Осмотр',feed:'Подкормка',treat:'Обработка',honey:'Откачка мёда',queen:'Работа с маткой',other:'Другое'};
+var QUEEN={'':'не отмечено',seen:'видел матку',eggs:'есть засев',cells:'маточники',none:'матки нет'};
+var REPS=[['none','Не повторять'],['7','Каждые 7 дней'],['9','Каждые 9 дней'],['14','Каждые 14 дней'],['21','Каждый 21 день'],['30','Каждые 30 дней'],['year','Каждый год']];
+
+// ---- хранилище (может быть недоступно) ----
+var mem={};
+function load(k,d){try{var v=localStorage.getItem('pch.'+k);return v===null?d:JSON.parse(v);}catch(e){return (k in mem)?mem[k]:d;}}
+function save(k,v){mem[k]=v;try{localStorage.setItem('pch.'+k,JSON.stringify(v));}catch(e){}}
+
+var st={
+  zone: load('zone','central'),
+  adj: load('adj',0),
+  lead: load('lead',3),
+  onlyKey: load('onlyKey',true),
+  done: load('done',{}),
+  sent: load('sent',{}),
+  custom: load('custom',[]),
+  hives: load('hives',[]),
+  recs: load('recs',[]),
+  month: new Date().getMonth(),
+  open: null
+};
+function $(id){return document.getElementById(id);}
+function h(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
+function today(){var d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate());}
+function pad(n){return (n<10?'0':'')+n;}
+function iso(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function parseIso(s){var p=String(s).split('-');return new Date(+p[0],+p[1]-1,+p[2]);}
+function addDays(d,n){var x=new Date(d.getTime());x.setDate(x.getDate()+n);return x;}
+function zone(){return ZONES.filter(function(z){return z.id===st.zone;})[0]||ZONES[1];}
+function doy(md){var p=md.split('-');return CUM[+p[0]-1]+(+p[1]);}
+function shiftOf(t){
+  var z=zone();
+  if(t.s==='sp')return z.sp+st.adj;
+  if(t.s==='su')return z.su+Math.round(st.adj/2);
+  if(t.s==='au')return z.au-st.adj;
+  return 0;
+}
+function clamp(n){return Math.max(1,Math.min(365,n));}
+function occ(year){
+  return TASKS.map(function(t){
+    var sh=shiftOf(t), a=clamp(doy(t.from)+sh), b=clamp(doy(t.to)+sh);
+    return {t:t,year:year,a:a,b:b,start:new Date(year,0,a),end:new Date(year,0,b),id:year+':'+t.id};
+  });
+}
+function days(a,b){return Math.round((b-a)/DAY);}
+function fmt(d){return d.getDate()+' '+MGEN[d.getMonth()];}
+function fmtY(d){return fmt(d)+' '+d.getFullYear();}
+function range(o){return fmt(o.start)+' — '+fmt(o.end);}
+function plural(n,a,b,c){var m=n%100,k=n%10;return (m>10&&m<20)?c:k===1?a:(k>=2&&k<=4)?b:c;}
+function nDays(n){return n+' '+plural(n,'день','дня','дней');}
+function inDays(n){return 'через '+nDays(n);}
+function cap(s){return s.charAt(0).toUpperCase()+s.slice(1);}
+
+// ================= календарь работ =================
+function taskCard(o,mode){
+  var t=o.t,c=CATS[t.cat],done=!!st.done[o.id],td=today(),badge='';
+  if(mode!=='plain'){
+    if(td<o.start)badge='<span class="badge">'+inDays(days(td,o.start))+'</span>';
+    else if(td<=o.end){var left=days(td,o.end);badge='<span class="badge now">идёт'+(left>0?', ещё '+nDays(left):', последний день')+'</span>';}
+    else if(!done)badge='<span class="badge late">срок прошёл</span>';
+  }
+  return '<div class="card task'+(done?' done':'')+'">'+
+    '<input class="chk" type="checkbox" data-id="'+o.id+'"'+(done?' checked':'')+' aria-label="Выполнено: '+h(t.title)+'">'+
+    '<div><div class="t-title">'+t.title+'</div>'+
+    '<div class="t-meta"><span>'+range(o)+'</span><span><i class="dot" style="background:'+c.color+'"></i>'+c.name+'</span>'+
+    (t.key?'<span class="key">ключевая работа</span>':'')+badge+'</div></div>'+
+    '<div class="t-text">'+t.text+'</div></div>';
+}
+function repLabel(c){
+  if(c.rep==='none'||!c.rep)return '';
+  for(var i=0;i<REPS.length;i++)if(REPS[i][0]===c.rep)return REPS[i][1].toLowerCase();
+  return '';
+}
+// карточка своего напоминания; when — дата показа (для повторов в месяце), primary — ближайший срок
+function customCard(c,when,plain){
+  var d=when||parseIso(c.date),td=today(),n=days(td,d),badge='',primary=!when||iso(when)===c.date,rl=repLabel(c);
+  if(!plain){
+    if(n<0)badge='<span class="badge late">просрочено на '+nDays(-n)+'</span>';
+    else if(n===0)badge='<span class="badge now">сегодня</span>';
+    else badge='<span class="badge">'+inDays(n)+'</span>';
+  }
+  return '<div class="card task own">'+
+    (primary?'<input class="chk" type="checkbox" data-cid="'+c.id+'" aria-label="Выполнено: '+h(c.title)+'">':'<span class="chk-ph"></span>')+
+    '<div><div class="t-title">'+h(c.title)+'</div>'+
+    '<div class="t-meta"><span>'+(d.getFullYear()===td.getFullYear()?fmt(d):fmtY(d))+'</span><span><i class="dot" style="background:var(--lilac)"></i>Своё напоминание</span>'+
+    (rl?'<span>'+rl+'</span>':'')+badge+'</div></div>'+
+    (c.note?'<div class="t-text">'+h(c.note)+'</div>':'')+'</div>';
+}
+function activeCustom(){return st.custom.filter(function(c){return !c.done;});}
+function completeCustom(id){
+  var c=st.custom.filter(function(x){return x.id===id;})[0];if(!c)return;
+  if(c.rep==='year'){var d=parseIso(c.date);c.date=iso(new Date(d.getFullYear()+1,d.getMonth(),d.getDate()));}
+  else if(c.rep&&c.rep!=='none')c.date=iso(addDays(today(),+c.rep));
+  else c.done=true;
+  save('custom',st.custom);
+}
+
+function upcoming(){
+  var td=today(),y=td.getFullYear();
+  var all=occ(y).concat(occ(y+1));
+  var now=all.filter(function(o){return o.start<=td&&td<=o.end;});
+  var soon=all.filter(function(o){var n=days(td,o.start);return n>0&&n<=30;}).sort(function(a,b){return a.start-b.start;});
+  return {now:now,soon:soon};
+}
+
+function renderToday(){
+  var z=zone(),u=upcoming(),td=today(),cs=activeCustom();
+  $('todayLbl').textContent=fmtY(td);
+  $('zoneNote').innerHTML='<div class="card zone-note"><p><b>'+z.name+'.</b> '+z.where+'.</p>'+
+    '<p><b>Медоносы и взяток:</b> '+z.flow+'.</p><p>'+z.note+'</p></div>';
+  var nowC=cs.filter(function(c){return days(td,parseIso(c.date))<=0;}).sort(function(a,b){return a.date<b.date?-1:1;});
+  var nowHtml=nowC.map(function(c){return customCard(c);}).join('')+u.now.map(function(o){return taskCard(o);}).join('');
+  $('nowList').innerHTML=nowHtml||'<p class="empty">На сегодня работ нет.</p>';
+  var soon=u.soon.map(function(o){return {d:o.start,html:taskCard(o)};});
+  cs.forEach(function(c){var d=parseIso(c.date),n=days(td,d);if(n>0&&n<=30)soon.push({d:d,html:customCard(c)});});
+  soon.sort(function(a,b){return a.d-b.d;});
+  $('soonList').innerHTML=soon.length?soon.map(function(x){return x.html;}).join(''):'<p class="empty">В ближайшие 30 дней новых работ не начинается.</p>';
+  var due=dueList(u),al=$('alert');
+  if(due.length){
+    al.className='alert show';
+    al.innerHTML='<b>Пора обратить внимание</b><ul>'+due.map(function(d){return '<li>'+h(d.text)+'</li>';}).join('')+'</ul>';
+  }else{al.className='alert';al.innerHTML='';}
+}
+
+// что требует сигнала
+function dueList(u){
+  u=u||upcoming();var td=today(),out=[];
+  activeCustom().forEach(function(c){
+    var n=days(td,parseIso(c.date));
+    if(n<0)out.push({key:'c:'+c.id+':'+c.date+':late',fresh:true,text:'Просрочено: '+c.title});
+    else if(n===0)out.push({key:'c:'+c.id+':'+c.date+':start',fresh:true,text:'Сегодня: '+c.title});
+    else if(n<=st.lead)out.push({key:'c:'+c.id+':'+c.date+':pre',fresh:true,text:cap(inDays(n))+': '+c.title});
+  });
+  u.now.forEach(function(o){
+    if(st.done[o.id]||(st.onlyKey&&!o.t.key))return;
+    var n=days(o.start,td);
+    out.push({key:o.id+':start',fresh:n<=3,text:(n===0?'Сегодня начинается: ':'Идёт срок: ')+o.t.title+' (до '+fmt(o.end)+')'});
+  });
+  u.soon.forEach(function(o){
+    if(st.done[o.id]||(st.onlyKey&&!o.t.key))return;
+    var n=days(td,o.start);
+    if(n<=st.lead)out.push({key:o.id+':pre',fresh:true,text:cap(inDays(n))+': '+o.t.title+' (с '+fmt(o.start)+')'});
+  });
+  return out;
+}
+
+function customDatesIn(c,ms,me){
+  var out=[],d=parseIso(c.date);
+  if(c.rep&&c.rep!=='none'&&c.rep!=='year'){
+    var step=+c.rep,guard=0;
+    while(d<=me&&guard++<400){if(d>=ms)out.push(d);d=addDays(d,step);}
+  }else if(d>=ms&&d<=me)out.push(d);
+  return out;
+}
+function renderMonths(){
+  var y=today().getFullYear(),cm=today().getMonth();
+  $('yearLbl').textContent=y+' · '+zone().name;
+  $('months').innerHTML=MONTHS.map(function(m,i){
+    return '<button data-m="'+i+'" class="'+(i===st.month?'on':'')+(i===cm?' cur':'')+'">'+m+'</button>';
+  }).join('');
+  var ms=new Date(y,st.month,1),me=new Date(y,st.month+1,0);
+  var list=occ(y).filter(function(o){return o.start<=me&&o.end>=ms;}).map(function(o){return {d:o.start,html:taskCard(o,'plain')};});
+  activeCustom().forEach(function(c){customDatesIn(c,ms,me).forEach(function(d){list.push({d:d,html:customCard(c,d,true)});});});
+  list.sort(function(a,b){return a.d-b.d;});
+  $('monthList').innerHTML=list.length?list.map(function(x){return x.html;}).join(''):'<p class="empty">В этом месяце работ нет.</p>';
+  var on=$('months').querySelector('.on');
+  if(on&&on.scrollIntoView&&$('v-month').className==='on')on.scrollIntoView({block:'nearest',inline:'center'});
+}
+
+function renderYear(){
+  var td=today(),y=td.getFullYear(),tdoy=CUM[td.getMonth()]+td.getDate();
+  var rows=occ(y).sort(function(a,b){return a.a-b.a;}).map(function(o){
+    var l=(o.a-1)/365*100,w=(o.b-o.a+1)/365*100,c=CATS[o.t.cat].color;
+    return '<tr><td class="nm">'+o.t.title+'</td><td><div class="track" title="'+range(o)+'">'+
+      '<div class="bar" style="left:'+l.toFixed(2)+'%;width:'+w.toFixed(2)+'%;background:'+c+'"></div>'+
+      '<div class="todayline" style="left:'+((tdoy-.5)/365*100).toFixed(2)+'%"></div></div></td></tr>';
+  }).join('');
+  $('gantt').innerHTML='<table><thead><tr><th style="text-align:left">'+zone().name+', '+y+'</th><th><div class="mhead">'+
+    MSHORT.map(function(m,i){return '<span title="'+MONTHS[i]+'">'+m+'</span>';}).join('')+'</div></th></tr></thead><tbody>'+rows+'</tbody></table>';
+  $('legend').innerHTML=Object.keys(CATS).map(function(k){return '<span><i class="dot" style="background:'+CATS[k].color+'"></i>'+CATS[k].name+'</span>';}).join('')+
+    '<span><i class="dot" style="background:#b5533c;border-radius:0;width:2px;height:11px"></i>сегодня</span>';
+}
+
+// ================= журнал пасеки =================
+function hive(id){return st.hives.filter(function(x){return x.id===id;})[0];}
+function hiveRecs(id){
+  return st.recs.filter(function(r){return r.hive===id;}).sort(function(a,b){return a.date===b.date?(a.id<b.id?1:-1):(a.date<b.date?1:-1);});
+}
+function lastVal(recs,f){for(var i=0;i<recs.length;i++)if(recs[i][f]!==''&&recs[i][f]!=null)return recs[i][f];return '';}
+function indicators(recs){
+  var s=lastVal(recs,'strength'),b=lastVal(recs,'brood'),f=lastVal(recs,'feed'),q=lastVal(recs,'queen'),out=[];
+  if(s!=='')out.push('<span><b>'+h(s)+'</b> улочек</span>');
+  if(b!=='')out.push('<span><b>'+h(b)+'</b> рамок расплода</span>');
+  if(f!=='')out.push('<span><b>'+h(f)+'</b> кг корма</span>');
+  if(q)out.push('<span>матка: '+QUEEN[q]+'</span>');
+  return out.length?'<div class="ind">'+out.join('')+'</div>':'';
+}
+function recLine(r){
+  var p=[];
+  if(r.strength!=='')p.push(h(r.strength)+' ул.');
+  if(r.brood!=='')p.push('расплод '+h(r.brood)+' рам.');
+  if(r.feed!=='')p.push('корм '+h(r.feed)+' кг');
+  if(r.queen)p.push('матка: '+QUEEN[r.queen]);
+  if(r.honey!=='')p.push('мёд '+h(r.honey)+' кг');
+  return p.join(' · ');
+}
+function renderJournal(){
+  var box=$('journal'),td=today(),y=td.getFullYear();
+  var hv=st.open&&hive(st.open);
+  if(!hv){
+    st.open=null;
+    var honey=0;st.recs.forEach(function(r){if(r.date.slice(0,4)===String(y)&&r.honey!=='')honey+=parseFloat(r.honey)||0;});
+    var html='<h2>Журнал пасеки <small>'+st.hives.length+' '+plural(st.hives.length,'семья','семьи','семей')+
+      (honey?' · мёда за '+y+': '+(Math.round(honey*10)/10)+' кг':'')+'</small></h2>'+
+      '<div class="row"><button class="btn" data-act="addHive">＋ Добавить улей</button></div>';
+    if(!st.hives.length)html+='<p class="empty">Пока нет ни одного улья. Добавьте улей и записывайте после каждого осмотра силу семьи, расплод, корма и обработки — журнал покажет, как семья развивается.</p>';
+    html+=st.hives.map(function(x){
+      var recs=hiveRecs(x.id),last=recs[0],ago=last?days(parseIso(last.date),td):null;
+      return '<div class="card hive" data-act="openHive" data-id="'+x.id+'" role="button" tabindex="0">'+
+        '<div class="t-title">'+h(x.name)+'</div>'+
+        '<div class="t-meta">'+(x.type?'<span>'+h(x.type)+'</span>':'')+(x.queenYear?'<span>матка '+h(x.queenYear)+' г.</span>':'')+
+        '<span>'+(last?'последняя запись: '+fmt(parseIso(last.date))+(ago>0?' ('+nDays(ago)+' назад)':' (сегодня)'):'записей нет')+'</span></div>'+
+        indicators(recs)+'</div>';
+    }).join('');
+    box.innerHTML=html;return;
+  }
+  var recs=hiveRecs(hv.id);
+  box.innerHTML='<div class="row"><button class="link" data-act="back">← Все ульи</button></div>'+
+    '<h2 style="margin-top:6px">'+h(hv.name)+'</h2>'+
+    '<div class="t-meta">'+(hv.type?'<span>'+h(hv.type)+'</span>':'')+(hv.queenYear?'<span>матка '+h(hv.queenYear)+' г.</span>':'')+'</div>'+
+    (hv.note?'<p class="hint">'+h(hv.note)+'</p>':'')+indicators(recs)+
+    '<div class="row"><button class="btn" data-act="addRec" data-id="'+hv.id+'">＋ Запись</button>'+
+    '<button class="btn sec" data-act="remindHive" data-id="'+hv.id+'">Напомнить об осмотре</button></div>'+
+    (recs.length?recs.map(function(r){
+      var line=recLine(r);
+      return '<div class="card rec"><div class="t-meta"><b>'+fmtY(parseIso(r.date))+'</b><span class="badge">'+KINDS[r.kind]+'</span></div>'+
+        (line?'<div class="recline">'+line+'</div>':'')+(r.text?'<div class="t-text" style="margin-top:4px">'+h(r.text)+'</div>':'')+
+        '<div><button class="link danger" data-act="delRec" data-id="'+r.id+'">Удалить запись</button></div></div>';
+    }).join(''):'<p class="empty">Записей пока нет. Нажмите «＋ Запись» после осмотра.</p>')+
+    '<div class="row" style="margin-top:18px"><button class="btn sec" data-act="editHive" data-id="'+hv.id+'">Изменить улей</button>'+
+    '<button class="link danger" data-act="delHive" data-id="'+hv.id+'">Удалить улей</button></div>';
+}
+
+// ---- окно ввода ----
+var dlg=$('dlg'),dlgSave=null;
+function field(label,html){return '<label>'+label+html+'</label>';}
+function openDlg(title,body,onSave){
+  dlgSave=onSave;
+  $('dlgForm').innerHTML='<h3>'+title+'</h3>'+body+'<p class="err" id="dlgErr"></p>'+
+    '<div class="row"><button class="btn" type="submit">Сохранить</button><button class="btn sec" type="button" data-act="closeDlg">Отмена</button></div>';
+  if(dlg.showModal){try{dlg.showModal();}catch(e){dlg.setAttribute('open','');}}else dlg.setAttribute('open','');
+}
+function closeDlg(){if(dlg.close)dlg.close();else dlg.removeAttribute('open');}
+function val(n){var el=$('dlgForm').elements[n];return el?String(el.value).trim():'';}
+$('dlgForm').addEventListener('submit',function(e){
+  e.preventDefault();
+  var err=dlgSave?dlgSave():null;
+  if(err){$('dlgErr').textContent=err;return;}
+  closeDlg();renderAll();
+});
+
+function hiveDlg(x){
+  x=x||{};
+  openDlg(x.id?'Изменить улей':'Новый улей',
+    field('Номер или название','<input name="name" type="text" maxlength="40" required value="'+h(x.name||'')+'" placeholder="Например: № 1">')+
+    '<div class="grid2">'+field('Тип улья','<input name="type" type="text" maxlength="30" value="'+h(x.type||'')+'" placeholder="Дадан, Рута, лежак">')+
+    field('Год матки','<input name="queenYear" type="number" min="2015" max="2100" value="'+h(x.queenYear||'')+'">')+'</div>'+
+    field('Заметка','<textarea name="note" rows="2" maxlength="300" placeholder="Порода, происхождение, особенности">'+h(x.note||'')+'</textarea>'),
+    function(){
+      if(!val('name'))return 'Укажите номер или название улья.';
+      var o=x.id?hive(x.id):{id:uid(),created:iso(today())};
+      o.name=val('name');o.type=val('type');o.queenYear=val('queenYear');o.note=val('note');
+      if(!x.id){st.hives.push(o);st.open=o.id;}
+      save('hives',st.hives);
+    });
+}
+function recDlg(hid){
+  openDlg('Запись в журнал',
+    '<div class="grid2">'+field('Дата','<input name="date" type="date" required value="'+iso(today())+'">')+
+    field('Что делали','<select name="kind">'+Object.keys(KINDS).map(function(k){return '<option value="'+k+'">'+KINDS[k]+'</option>';}).join('')+'</select>')+
+    field('Сила, улочек','<input name="strength" type="number" min="0" max="40" step="1" inputmode="numeric">')+
+    field('Расплод, рамок','<input name="brood" type="number" min="0" max="30" step="0.5" inputmode="decimal">')+
+    field('Корм, кг','<input name="feed" type="number" min="0" max="80" step="0.5" inputmode="decimal">')+
+    field('Отобрано мёда, кг','<input name="honey" type="number" min="0" max="200" step="0.5" inputmode="decimal">')+'</div>'+
+    field('Матка','<select name="queen">'+Object.keys(QUEEN).map(function(k){return '<option value="'+k+'">'+cap(QUEEN[k])+'</option>';}).join('')+'</select>')+
+    field('Заметка','<textarea name="text" rows="3" maxlength="600" placeholder="Что увидели, что сделали, чем обработали"></textarea>'),
+    function(){
+      if(!val('date'))return 'Укажите дату.';
+      st.recs.push({id:uid(),hive:hid,date:val('date'),kind:val('kind'),strength:val('strength'),brood:val('brood'),feed:val('feed'),honey:val('honey'),queen:val('queen'),text:val('text')});
+      save('recs',st.recs);
+    });
+}
+function customDlg(c,preset){
+  c=c||{};preset=preset||{};
+  var rep=c.rep||preset.rep||'none';
+  openDlg(c.id?'Изменить напоминание':'Своё напоминание',
+    field('Что нужно сделать','<input name="title" type="text" maxlength="80" required value="'+h(c.title||preset.title||'')+'" placeholder="Например: проверить маточники">')+
+    '<div class="grid2">'+field('Когда','<input name="date" type="date" required value="'+h(c.date||preset.date||iso(today()))+'">')+
+    field('Повтор','<select name="rep">'+REPS.map(function(r){return '<option value="'+r[0]+'"'+(r[0]===rep?' selected':'')+'>'+r[1]+'</option>';}).join('')+'</select>')+'</div>'+
+    field('Заметка','<textarea name="note" rows="2" maxlength="300">'+h(c.note||'')+'</textarea>')+
+    '<p class="hint">Повторяющееся напоминание после отметки «выполнено» переносится на следующий срок.</p>',
+    function(){
+      if(!val('title'))return 'Напишите, что нужно сделать.';
+      if(!val('date'))return 'Укажите дату.';
+      var o=c.id?c:{id:uid()};
+      o.title=val('title');o.date=val('date');o.rep=val('rep');o.note=val('note');o.done=false;
+      if(!c.id)st.custom.push(o);
+      save('custom',st.custom);
+    });
+}
+
+function renderCustomList(){
+  var list=st.custom.slice().sort(function(a,b){return (a.done?1:0)-(b.done?1:0)||(a.date<b.date?-1:1);});
+  $('customList').innerHTML=list.length?list.map(function(c){
+    var rl=repLabel(c);
+    return '<div class="crow'+(c.done?' done':'')+'"><div><b>'+h(c.title)+'</b><br><span class="hint">'+fmtY(parseIso(c.date))+(rl?' · '+rl:'')+(c.done?' · выполнено':'')+'</span></div>'+
+      '<div class="cbtn"><button class="link" data-act="editCustom" data-id="'+c.id+'">Изменить</button>'+
+      '<button class="link danger" data-act="delCustom" data-id="'+c.id+'">Удалить</button></div></div>';
+  }).join(''):'<p class="hint">Своих напоминаний пока нет.</p>';
+}
+
+function renderSettings(){
+  renderCustomList();
+  $('lead').value=String(st.lead);
+  $('onlyKey').checked=st.onlyKey;
+  $('adj').value=st.adj;
+  $('adjLbl').textContent=st.adj===0?'Без поправки: сроки как в среднем по зоне.':
+    (st.adj>0?'Холоднее: весенние работы на '+st.adj+' дн. позже, осенние — на '+st.adj+' дн. раньше.'
+             :'Теплее: весенние работы на '+(-st.adj)+' дн. раньше, осенние — на '+(-st.adj)+' дн. позже.');
+  var s=$('notifState'),b=$('notifBtn');
+  if(!('Notification' in window)){s.textContent='Этот браузер не поддерживает уведомления. Сигналы видны при открытии приложения; для напоминаний используйте календарь телефона.';b.disabled=true;}
+  else if(Notification.permission==='granted'){s.textContent='Уведомления включены. Они приходят, когда приложение открыто или установлено на главный экран и запускалось в этот день.';b.textContent='Уведомления включены';b.disabled=true;}
+  else if(Notification.permission==='denied'){s.textContent='Уведомления запрещены в настройках браузера для этого сайта — разрешите их там.';b.disabled=true;}
+  else s.textContent='Нажмите кнопку и разрешите уведомления в окне браузера.';
+}
+
+function renderAll(){renderToday();renderMonths();renderYear();renderJournal();renderSettings();}
+
+// ================= уведомления =================
+var swReg=null;
+if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js').then(function(r){swReg=r;}).catch(function(){});}catch(e){}}
+function notify(title,body,tag){
+  if(!('Notification' in window)||Notification.permission!=='granted')return false;
+  var opt={body:body,icon:'icon-192.png',badge:'icon-192.png',tag:tag||'pch',lang:'ru'};
+  try{
+    if(swReg&&swReg.showNotification){swReg.showNotification(title,opt);return true;}
+    new Notification(title,opt);return true;
+  }catch(e){return false;}
+}
+function checkSignals(){
+  var due=dueList().filter(function(d){return d.fresh&&!st.sent[d.key];});
+  if(!due.length)return;
+  var body=due.slice(0,4).map(function(d){return '• '+d.text;}).join('\n')+(due.length>4?'\n…и ещё '+(due.length-4):'');
+  if(notify('Календарь пчеловода',body,'pch-'+today().getTime())){
+    due.forEach(function(d){st.sent[d.key]=1;});save('sent',st.sent);
+  }
+}
+
+// ================= файлы =================
+function download(name,text,type){
+  var url=URL.createObjectURL(new Blob([text],{type:type}));
+  var a=document.createElement('a');a.href=url;a.download=name;
+  document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},4000);
+}
+function icsDate(d){return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate());}
+function esc(s){return String(s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');}
+function fold(line){var out='';while(line.length>60){out+=line.slice(0,60)+'\r\n ';line=line.slice(60);}return out+line;}
+function buildIcs(){
+  var td=today(),y=td.getFullYear(),z=zone(),stamp=icsDate(td)+'T000000Z';
+  var list=occ(y).filter(function(o){return o.end>=td;}).concat(occ(y+1));
+  if(st.onlyKey)list=list.filter(function(o){return o.t.key;});
+  var L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Usadba Pletnevo//Kalendar pchelovoda//RU','CALSCALE:GREGORIAN','X-WR-CALNAME:Календарь пчеловода'];
+  list.forEach(function(o){
+    L.push('BEGIN:VEVENT','UID:'+o.t.id+'-'+o.year+'-'+z.id+'@pletenevo.ru','DTSTAMP:'+stamp,
+      'DTSTART;VALUE=DATE:'+icsDate(o.start),'DTEND;VALUE=DATE:'+icsDate(addDays(o.end,1)),
+      fold('SUMMARY:'+esc('Пасека: '+o.t.title)),
+      fold('DESCRIPTION:'+esc(o.t.text+'\nЗона: '+z.name+'. Усадьба Плетнёво — календарь пчеловода.')),
+      'TRANSP:TRANSPARENT',
+      'BEGIN:VALARM','ACTION:DISPLAY',fold('DESCRIPTION:'+esc('Сегодня начинается: '+o.t.title)),'TRIGGER:PT9H','END:VALARM',
+      'BEGIN:VALARM','ACTION:DISPLAY',fold('DESCRIPTION:'+esc(cap(inDays(st.lead))+': '+o.t.title)),'TRIGGER:-PT'+(st.lead*24-9)+'H','END:VALARM',
+      'END:VEVENT');
+  });
+  var cs=activeCustom();
+  cs.forEach(function(c){
+    var d=parseIso(c.date);
+    L.push('BEGIN:VEVENT','UID:own-'+c.id+'@pletenevo.ru','DTSTAMP:'+stamp,
+      'DTSTART;VALUE=DATE:'+icsDate(d),'DTEND;VALUE=DATE:'+icsDate(addDays(d,1)),
+      fold('SUMMARY:'+esc('Пасека: '+c.title)));
+    if(c.note)L.push(fold('DESCRIPTION:'+esc(c.note)));
+    if(c.rep==='year')L.push('RRULE:FREQ=YEARLY');
+    else if(c.rep&&c.rep!=='none')L.push('RRULE:FREQ=DAILY;INTERVAL='+(+c.rep));
+    L.push('TRANSP:TRANSPARENT','BEGIN:VALARM','ACTION:DISPLAY',fold('DESCRIPTION:'+esc(c.title)),'TRIGGER:PT9H','END:VALARM','END:VEVENT');
+  });
+  L.push('END:VCALENDAR');
+  return {text:L.join('\r\n'),count:list.length+cs.length};
+}
+var BACKUP=['zone','adj','lead','onlyKey','done','custom','hives','recs'];
+function exportData(){
+  var o={app:'pchelovod',v:1,saved:new Date().toISOString()};
+  BACKUP.forEach(function(k){o[k]=st[k];});
+  try{download('pasieka-kopiya-'+iso(today())+'.json',JSON.stringify(o,null,1),'application/json');
+    $('backupState').textContent='Копия сохранена в файл: '+st.hives.length+' '+plural(st.hives.length,'улей','улья','ульев')+', '+st.recs.length+' '+plural(st.recs.length,'запись','записи','записей')+'.';
+  }catch(e){$('backupState').textContent='Не удалось сохранить файл в этом окне.';}
+}
+function importData(file){
+  var fr=new FileReader();
+  fr.onload=function(){
+    try{
+      var o=JSON.parse(fr.result);
+      if(!o||o.app!=='pchelovod'||!Array.isArray(o.hives)||!Array.isArray(o.recs))throw 0;
+      BACKUP.forEach(function(k){if(k in o){st[k]=o[k];save(k,o[k]);}});
+      st.open=null;$('zone').value=zone().id;renderAll();
+      $('backupState').textContent='Копия загружена: '+st.hives.length+' '+plural(st.hives.length,'улей','улья','ульев')+', '+st.recs.length+' '+plural(st.recs.length,'запись','записи','записей')+'.';
+    }catch(e){$('backupState').textContent='Это не файл копии календаря пчеловода.';}
+  };
+  fr.readAsText(file);
+}
+
+// ================= события =================
+function go(v){
+  Array.prototype.forEach.call(document.querySelectorAll('nav button'),function(x){x.classList.toggle('on',x.getAttribute('data-v')===v);});
+  Array.prototype.forEach.call(document.querySelectorAll('main section'),function(s){s.className=s.id==='v-'+v?'on':'';});
+  if(v==='month')renderMonths();
+  window.scrollTo(0,0);
+}
+var zs=$('zone');
+zs.innerHTML=ZONES.map(function(z){return '<option value="'+z.id+'">'+z.name+'</option>';}).join('');
+zs.value=zone().id;
+zs.addEventListener('change',function(){st.zone=zs.value;save('zone',st.zone);renderAll();checkSignals();});
+
+document.addEventListener('change',function(e){
+  var el=e.target;
+  if(!el.classList||!el.classList.contains('chk'))return;
+  if(el.getAttribute('data-cid')){completeCustom(el.getAttribute('data-cid'));renderAll();return;}
+  if(el.checked)st.done[el.getAttribute('data-id')]=1;else delete st.done[el.getAttribute('data-id')];
+  save('done',st.done);renderToday();renderMonths();
+});
+function sure(b){ // удаление в два нажатия
+  if(b.getAttribute('data-sure'))return true;
+  b.setAttribute('data-sure','1');b.textContent='Точно удалить?';return false;
+}
+var ACT={
+  closeDlg:function(){closeDlg();},
+  addHive:function(){hiveDlg();},
+  editHive:function(id){hiveDlg(hive(id));},
+  openHive:function(id){st.open=id;renderJournal();window.scrollTo(0,0);},
+  back:function(){st.open=null;renderJournal();},
+  addRec:function(id){recDlg(id);},
+  delRec:function(id,b){if(!sure(b))return;st.recs=st.recs.filter(function(r){return r.id!==id;});save('recs',st.recs);renderJournal();},
+  delHive:function(id,b){if(!sure(b))return;st.hives=st.hives.filter(function(x){return x.id!==id;});st.recs=st.recs.filter(function(r){return r.hive!==id;});
+    save('hives',st.hives);save('recs',st.recs);st.open=null;renderJournal();},
+  remindHive:function(id){var x=hive(id);customDlg(null,{title:'Осмотр: '+x.name,date:iso(addDays(today(),9))});},
+  addCustom:function(){customDlg();},
+  editCustom:function(id){customDlg(st.custom.filter(function(c){return c.id===id;})[0]);},
+  delCustom:function(id,b){if(!sure(b))return;st.custom=st.custom.filter(function(c){return c.id!==id;});save('custom',st.custom);renderAll();},
+  exportData:function(){exportData();},
+  importData:function(){$('importFile').click();}
+};
+document.addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('[data-act]');if(!b)return;
+  var f=ACT[b.getAttribute('data-act')];if(f)f(b.getAttribute('data-id'),b);
+});
+document.addEventListener('keydown',function(e){
+  if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('hive')){e.preventDefault();e.target.click();}
+});
+$('importFile').addEventListener('change',function(){if(this.files&&this.files[0])importData(this.files[0]);this.value='';});
+$('months').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;st.month=+b.getAttribute('data-m');renderMonths();
+});
+document.querySelector('nav').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(b)go(b.getAttribute('data-v'));
+});
+$('lead').addEventListener('change',function(){st.lead=+this.value;save('lead',st.lead);renderToday();});
+$('onlyKey').addEventListener('change',function(){st.onlyKey=this.checked;save('onlyKey',st.onlyKey);renderToday();});
+$('adj').addEventListener('input',function(){st.adj=+this.value;save('adj',st.adj);renderToday();renderMonths();renderYear();renderSettings();});
+$('notifBtn').addEventListener('click',function(){
+  if(!('Notification' in window))return;
+  try{
+    var p=Notification.requestPermission(function(){renderSettings();checkSignals();});
+    if(p&&p.then)p.then(function(){renderSettings();checkSignals();}).catch(function(){renderSettings();});
+  }catch(e){renderSettings();}
+});
+$('testBtn').addEventListener('click',function(){
+  var ok=notify('Календарь пчеловода','Сигнал работает. Так будут приходить напоминания о работах на пасеке.','pch-test');
+  $('notifState').textContent=ok?'Пробный сигнал отправлен.':'Сигнал не отправлен: сначала включите уведомления (или они недоступны в этом окне).';
+});
+$('icsBtn').addEventListener('click',function(){
+  var r=buildIcs();
+  try{
+    download('kalendar-pchelovoda-'+zone().id+'.ics',r.text,'text/calendar;charset=utf-8');
+    $('icsState').textContent='Файл подготовлен: '+r.count+' '+plural(r.count,'событие','события','событий')+' для зоны «'+zone().name+'». Откройте его на телефоне, чтобы добавить в календарь.';
+  }catch(e){$('icsState').textContent='Не удалось скачать файл в этом окне.';}
+});
+$('resetBtn').addEventListener('click',function(){
+  var y=String(today().getFullYear());
+  Object.keys(st.done).forEach(function(k){if(k.indexOf(y+':')===0)delete st.done[k];});
+  save('done',st.done);renderAll();
+});
+
+renderAll();
+setTimeout(checkSignals,1500);
+setInterval(function(){renderToday();checkSignals();},3600000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&!dlg.open){renderAll();checkSignals();}});
+})();

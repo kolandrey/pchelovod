@@ -74,12 +74,33 @@ h2 small{font:400 13px var(--sans);color:var(--muted);margin-left:6px}
 .hint{font-size:13.5px;color:var(--muted)}
 input[type=range]{width:100%;accent-color:var(--gold)}
 nav{position:fixed;left:0;right:0;bottom:0;background:#fffaf0;border-top:1px solid var(--line);z-index:5}
-nav .wrap{display:grid;grid-template-columns:repeat(4,1fr);padding:0}
-nav button{background:none;border:0;padding:10px 4px 12px;cursor:pointer;color:var(--muted);font-size:13px;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:60px}
+nav .wrap{display:grid;grid-template-columns:repeat(5,1fr);padding:0}
+nav button{background:none;border:0;padding:10px 4px 12px;cursor:pointer;color:var(--muted);font-size:12px;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:60px}
 nav button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 nav button.on{color:var(--brown);font-weight:700}
 nav button.on svg{stroke:var(--gold)}
 section{display:none} section.on{display:block}
+.task.own{border-left:4px solid var(--lilac)}
+.chk-ph{width:26px}
+.hive{cursor:pointer}
+.hive:hover{border-color:var(--gold)}
+.ind{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;margin-top:8px}
+.ind b{font-family:var(--serif);font-size:17px;color:var(--brown)}
+.rec .recline{font-size:14.5px;margin-top:4px}
+.link{background:none;border:0;color:var(--brown);text-decoration:underline;cursor:pointer;padding:8px 0;min-height:40px}
+.link.danger{color:#9a3a22}
+.crow{display:flex;justify-content:space-between;gap:10px;align-items:center;border-top:1px solid var(--line);padding:8px 0}
+.crow:first-child{border-top:0}
+.crow.done b{text-decoration:line-through;color:var(--muted)}
+.cbtn{display:flex;gap:12px;flex:none}
+dialog{border:0;border-radius:16px;padding:18px;width:calc(100% - 24px);max-width:520px;background:var(--card);color:var(--ink);max-height:calc(100% - 24px)}
+dialog::backdrop{background:rgba(58,36,19,.45)}
+dialog h3{font:700 20px var(--serif);color:var(--brown);margin:0 0 6px}
+dialog label{display:block;font-size:13px;color:var(--muted);margin:10px 0 0}
+dialog input,dialog select,dialog textarea{display:block;width:100%;margin-top:3px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:#fff;min-height:42px;font:inherit;color:var(--ink)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.grid2>*{min-width:0}
+.err{color:#9a3a22;font-size:14px;margin:8px 0 0;min-height:0}
 footer{font-size:12.5px;color:var(--muted);margin:26px 0 10px;text-align:center}
 footer a{color:var(--brown)}
 :focus-visible{outline:2px solid var(--lilac);outline-offset:2px}
@@ -106,6 +127,7 @@ footer a{color:var(--brown)}
 <main class="wrap">
   <section id="v-today" class="on">
     <div id="alert" class="alert" role="status"></div>
+    <div class="row" style="margin-top:14px"><button class="btn sec" data-act="addCustom">＋ Своё напоминание</button></div>
     <div id="zoneNote"></div>
     <h2>Сейчас <small id="todayLbl"></small></h2>
     <div id="nowList"></div>
@@ -125,8 +147,16 @@ footer a{color:var(--brown)}
     <div class="legend" id="legend"></div>
   </section>
 
+  <section id="v-journal"><div id="journal"></div></section>
+
   <section id="v-set">
     <h2>Напоминания и настройки</h2>
+    <div class="card set">
+      <h3>Свои напоминания</h3>
+      <p>Собственные дела на пасеке — разовые или с повтором.</p>
+      <div id="customList"></div>
+      <div class="row"><button class="btn" data-act="addCustom">＋ Добавить напоминание</button></div>
+    </div>
     <div class="card set">
       <h3>Сигнал о работах</h3>
       <p>Приложение напомнит о ключевых работах заранее и в день начала.</p>
@@ -159,6 +189,13 @@ footer a{color:var(--brown)}
       <p class="hint" id="adjLbl"></p>
     </div>
     <div class="card set">
+      <h3>Копия данных</h3>
+      <p>Журнал и напоминания хранятся только на этом устройстве. Сохраняйте копию в файл — из неё данные можно восстановить или перенести на другой телефон.</p>
+      <div class="row"><button class="btn" data-act="exportData">Сохранить копию</button><button class="btn sec" data-act="importData">Загрузить копию</button></div>
+      <input type="file" id="importFile" accept="application/json,.json" hidden>
+      <p class="hint" id="backupState"></p>
+    </div>
+    <div class="card set">
       <h3>Отметки о выполнении</h3>
       <p class="hint">Отметки хранятся на этом устройстве.</p>
       <div class="row"><button class="btn sec" id="resetBtn">Сбросить отметки за год</button></div>
@@ -176,260 +213,14 @@ footer a{color:var(--brown)}
     <button data-v="today" class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>Сегодня</button>
     <button data-v="month"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Месяц</button>
     <button data-v="year"><svg viewBox="0 0 24 24"><path d="M4 7h9M7 12h12M4 17h7"/></svg>Год</button>
+    <button data-v="journal"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M9 9h6M9 13h6"/></svg>Журнал</button>
     <button data-v="set"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 0112 0c0 6 2 7 2 7H4s2-1 2-7zM10 20a2 2 0 004 0"/></svg>Сигнал</button>
   </div>
 </nav>
 
+<dialog id="dlg" aria-label="Окно ввода"><form id="dlgForm" novalidate></form></dialog>
+
 <script src="data.js"></script>
-<script>
-(function(){
-'use strict';
-var MONTHS=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
-var MGEN=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
-var MSHORT=['Я','Ф','М','А','М','И','И','А','С','О','Н','Д'];
-var CUM=[0,31,59,90,120,151,181,212,243,273,304,334];
-var DAY=86400000;
-
-// ---- хранилище (может быть недоступно) ----
-var mem={};
-function load(k,d){try{var v=localStorage.getItem('pch.'+k);return v===null?d:JSON.parse(v);}catch(e){return (k in mem)?mem[k]:d;}}
-function save(k,v){mem[k]=v;try{localStorage.setItem('pch.'+k,JSON.stringify(v));}catch(e){}}
-
-var st={
-  zone: load('zone','central'),
-  adj: load('adj',0),
-  lead: load('lead',3),
-  onlyKey: load('onlyKey',true),
-  done: load('done',{}),
-  sent: load('sent',{}),
-  month: new Date().getMonth()
-};
-function $(id){return document.getElementById(id);}
-function today(){var d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate());}
-function zone(){return ZONES.filter(function(z){return z.id===st.zone;})[0]||ZONES[1];}
-function doy(md){var p=md.split('-');return CUM[+p[0]-1]+(+p[1]);}
-function shiftOf(t){
-  var z=zone();
-  if(t.s==='sp')return z.sp+st.adj;
-  if(t.s==='su')return z.su+Math.round(st.adj/2);
-  if(t.s==='au')return z.au-st.adj;
-  return 0;
-}
-function clamp(n){return Math.max(1,Math.min(365,n));}
-// все работы года с учётом зоны
-function occ(year){
-  return TASKS.map(function(t){
-    var sh=shiftOf(t), a=clamp(doy(t.from)+sh), b=clamp(doy(t.to)+sh);
-    return {t:t,year:year,a:a,b:b,start:new Date(year,0,a),end:new Date(year,0,b),id:year+':'+t.id};
-  });
-}
-function days(a,b){return Math.round((b-a)/DAY);}
-function fmt(d){return d.getDate()+' '+MGEN[d.getMonth()];}
-function range(o){return fmt(o.start)+' — '+fmt(o.end);}
-function plural(n,a,b,c){var m=n%100,k=n%10;return (m>10&&m<20)?c:k===1?a:(k>=2&&k<=4)?b:c;}
-function inDays(n){return 'через '+n+' '+plural(n,'день','дня','дней');}
-
-function taskCard(o,mode){
-  var t=o.t,c=CATS[t.cat],done=!!st.done[o.id],td=today(),badge='';
-  if(mode!=='plain'){
-    if(td<o.start)badge='<span class="badge">'+inDays(days(td,o.start))+'</span>';
-    else if(td<=o.end){var left=days(td,o.end);badge='<span class="badge now">идёт'+(left>0?', ещё '+left+' '+plural(left,'день','дня','дней'):', последний день')+'</span>';}
-    else if(!done)badge='<span class="badge late">срок прошёл</span>';
-  }
-  return '<div class="card task'+(done?' done':'')+'">'+
-    '<input class="chk" type="checkbox" data-id="'+o.id+'"'+(done?' checked':'')+' aria-label="Выполнено: '+t.title+'">'+
-    '<div><div class="t-title">'+t.title+'</div>'+
-    '<div class="t-meta"><span>'+range(o)+'</span><span><i class="dot" style="background:'+c.color+'"></i>'+c.name+'</span>'+
-    (t.key?'<span class="key">ключевая работа</span>':'')+badge+'</div></div>'+
-    '<div class="t-text">'+t.text+'</div></div>';
-}
-
-function upcoming(){
-  var td=today(),y=td.getFullYear();
-  var all=occ(y).concat(occ(y+1));
-  var now=all.filter(function(o){return o.start<=td&&td<=o.end;});
-  var soon=all.filter(function(o){var n=days(td,o.start);return n>0&&n<=30;}).sort(function(a,b){return a.start-b.start;});
-  return {now:now,soon:soon};
-}
-
-function renderToday(){
-  var z=zone(),u=upcoming(),td=today();
-  $('todayLbl').textContent=fmt(td)+' '+td.getFullYear();
-  $('zoneNote').innerHTML='<div class="card zone-note"><p><b>'+z.name+'.</b> '+z.where+'.</p>'+
-    '<p><b>Медоносы и взяток:</b> '+z.flow+'.</p><p>'+z.note+'</p></div>';
-  $('nowList').innerHTML=u.now.length?u.now.map(function(o){return taskCard(o);}).join(''):'<p class="empty">На сегодня плановых работ нет.</p>';
-  $('soonList').innerHTML=u.soon.length?u.soon.map(function(o){return taskCard(o);}).join(''):'<p class="empty">В ближайшие 30 дней новых работ не начинается.</p>';
-  // сигнал внутри приложения
-  var due=dueList(u);
-  var al=$('alert');
-  if(due.length){
-    al.className='alert show';
-    al.innerHTML='<b>Пора обратить внимание</b><ul>'+due.map(function(d){return '<li>'+d.text+'</li>';}).join('')+'</ul>';
-  }else{al.className='alert';al.innerHTML='';}
-}
-
-// что требует сигнала: начинается сегодня / скоро (в пределах lead) / идёт и не отмечено
-function dueList(u){
-  u=u||upcoming();var td=today(),out=[];
-  u.now.forEach(function(o){
-    if(st.done[o.id]||(st.onlyKey&&!o.t.key))return;
-    var n=days(o.start,td);
-    out.push({key:o.id+':start',fresh:n<=3,text:(n===0?'Сегодня начинается: ':'Идёт срок: ')+o.t.title+' (до '+fmt(o.end)+')'});
-  });
-  u.soon.forEach(function(o){
-    if(st.done[o.id]||(st.onlyKey&&!o.t.key))return;
-    var n=days(td,o.start);
-    if(n<=st.lead)out.push({key:o.id+':pre',fresh:true,text:cap(inDays(n))+': '+o.t.title+' (с '+fmt(o.start)+')'});
-  });
-  return out;
-}
-function cap(s){return s.charAt(0).toUpperCase()+s.slice(1);}
-
-function renderMonths(){
-  var y=today().getFullYear(),cm=today().getMonth();
-  $('yearLbl').textContent=y+' · '+zone().name;
-  $('months').innerHTML=MONTHS.map(function(m,i){
-    return '<button data-m="'+i+'" class="'+(i===st.month?'on':'')+(i===cm?' cur':'')+'">'+m+'</button>';
-  }).join('');
-  var ms=new Date(y,st.month,1),me=new Date(y,st.month+1,0);
-  var list=occ(y).filter(function(o){return o.start<=me&&o.end>=ms;}).sort(function(a,b){return a.start-b.start;});
-  $('monthList').innerHTML=list.length?list.map(function(o){return taskCard(o,'plain');}).join(''):'<p class="empty">В этом месяце плановых работ нет.</p>';
-  var on=$('months').querySelector('.on');
-  if(on&&on.scrollIntoView&&$('v-month').className==='on')on.scrollIntoView({block:'nearest',inline:'center'});
-}
-
-function renderYear(){
-  var td=today(),y=td.getFullYear(),tdoy=CUM[td.getMonth()]+td.getDate();
-  var rows=occ(y).sort(function(a,b){return a.a-b.a;}).map(function(o){
-    var l=(o.a-1)/365*100,w=(o.b-o.a+1)/365*100,c=CATS[o.t.cat].color;
-    return '<tr><td class="nm">'+o.t.title+'</td><td><div class="track" title="'+range(o)+'">'+
-      '<div class="bar" style="left:'+l.toFixed(2)+'%;width:'+w.toFixed(2)+'%;background:'+c+'"></div>'+
-      '<div class="todayline" style="left:'+((tdoy-.5)/365*100).toFixed(2)+'%"></div></div></td></tr>';
-  }).join('');
-  $('gantt').innerHTML='<table><thead><tr><th style="text-align:left">'+zone().name+', '+y+'</th><th><div class="mhead">'+
-    MSHORT.map(function(m,i){return '<span title="'+MONTHS[i]+'">'+m+'</span>';}).join('')+'</div></th></tr></thead><tbody>'+rows+'</tbody></table>';
-  $('legend').innerHTML=Object.keys(CATS).map(function(k){return '<span><i class="dot" style="background:'+CATS[k].color+'"></i>'+CATS[k].name+'</span>';}).join('')+
-    '<span><i class="dot" style="background:#b5533c;border-radius:0;width:2px;height:11px"></i>сегодня</span>';
-}
-
-function renderSettings(){
-  $('lead').value=String(st.lead);
-  $('onlyKey').checked=st.onlyKey;
-  $('adj').value=st.adj;
-  $('adjLbl').textContent=st.adj===0?'Без поправки: сроки как в среднем по зоне.':
-    (st.adj>0?'Холоднее: весенние работы на '+st.adj+' дн. позже, осенние — на '+st.adj+' дн. раньше.'
-             :'Теплее: весенние работы на '+(-st.adj)+' дн. раньше, осенние — на '+(-st.adj)+' дн. позже.');
-  var s=$('notifState'),b=$('notifBtn');
-  if(!('Notification' in window)){s.textContent='Этот браузер не поддерживает уведомления. Сигналы видны при открытии приложения; для напоминаний используйте календарь телефона.';b.disabled=true;}
-  else if(Notification.permission==='granted'){s.textContent='Уведомления включены. Они приходят, когда приложение открыто или установлено на главный экран и запускалось в этот день.';b.textContent='Уведомления включены';b.disabled=true;}
-  else if(Notification.permission==='denied'){s.textContent='Уведомления запрещены в настройках браузера для этого сайта — разрешите их там.';b.disabled=true;}
-  else s.textContent='Нажмите кнопку и разрешите уведомления в окне браузера.';
-}
-
-function renderAll(){renderToday();renderMonths();renderYear();renderSettings();}
-
-// ---- уведомления ----
-var swReg=null;
-if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js').then(function(r){swReg=r;}).catch(function(){});}catch(e){}}
-function notify(title,body,tag){
-  if(!('Notification' in window)||Notification.permission!=='granted')return false;
-  var opt={body:body,icon:'icon-192.png',badge:'icon-192.png',tag:tag||'pch',lang:'ru'};
-  try{
-    if(swReg&&swReg.showNotification){swReg.showNotification(title,opt);return true;}
-    new Notification(title,opt);return true;
-  }catch(e){return false;}
-}
-function checkSignals(){
-  var due=dueList().filter(function(d){return d.fresh&&!st.sent[d.key];});
-  if(!due.length)return;
-  var body=due.slice(0,4).map(function(d){return '• '+d.text;}).join('\n')+(due.length>4?'\n…и ещё '+(due.length-4):'');
-  if(notify('Календарь пчеловода',body,'pch-'+today().getTime())){
-    due.forEach(function(d){st.sent[d.key]=1;});save('sent',st.sent);
-  }
-}
-
-// ---- файл календаря ----
-function pad(n){return (n<10?'0':'')+n;}
-function icsDate(d){return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate());}
-function esc(s){return s.replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n');}
-function fold(line){var out='';while(line.length>60){out+=line.slice(0,60)+'\r\n ';line=line.slice(60);}return out+line;}
-function buildIcs(){
-  var td=today(),y=td.getFullYear(),z=zone();
-  var list=occ(y).filter(function(o){return o.end>=td;}).concat(occ(y+1));
-  if(st.onlyKey)list=list.filter(function(o){return o.t.key;});
-  var L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Usadba Pletnevo//Kalendar pchelovoda//RU','CALSCALE:GREGORIAN','X-WR-CALNAME:Календарь пчеловода'];
-  list.forEach(function(o){
-    var end=new Date(o.end.getTime());end.setDate(end.getDate()+1);
-    L.push('BEGIN:VEVENT','UID:'+o.t.id+'-'+o.year+'-'+z.id+'@pletenevo.ru','DTSTAMP:'+icsDate(td)+'T000000Z',
-      'DTSTART;VALUE=DATE:'+icsDate(o.start),'DTEND;VALUE=DATE:'+icsDate(end),
-      fold('SUMMARY:'+esc('Пасека: '+o.t.title)),
-      fold('DESCRIPTION:'+esc(o.t.text+'\nЗона: '+z.name+'. Усадьба Плетнёво — календарь пчеловода.')),
-      'TRANSP:TRANSPARENT',
-      'BEGIN:VALARM','ACTION:DISPLAY',fold('DESCRIPTION:'+esc('Сегодня начинается: '+o.t.title)),'TRIGGER:PT9H','END:VALARM',
-      'BEGIN:VALARM','ACTION:DISPLAY',fold('DESCRIPTION:'+esc(cap(inDays(st.lead))+': '+o.t.title)),'TRIGGER:-PT'+(st.lead*24-9)+'H','END:VALARM',
-      'END:VEVENT');
-  });
-  L.push('END:VCALENDAR');
-  return {text:L.join('\r\n'),count:list.length};
-}
-
-// ---- события ----
-var zs=$('zone');
-zs.innerHTML=ZONES.map(function(z){return '<option value="'+z.id+'">'+z.name+'</option>';}).join('');
-zs.value=zone().id;
-zs.addEventListener('change',function(){st.zone=zs.value;save('zone',st.zone);renderAll();checkSignals();});
-
-document.addEventListener('change',function(e){
-  var el=e.target;
-  if(el.classList&&el.classList.contains('chk')){
-    if(el.checked)st.done[el.getAttribute('data-id')]=1;else delete st.done[el.getAttribute('data-id')];
-    save('done',st.done);renderToday();renderMonths();
-  }
-});
-$('months').addEventListener('click',function(e){
-  var b=e.target.closest('button');if(!b)return;st.month=+b.getAttribute('data-m');renderMonths();
-});
-document.querySelector('nav').addEventListener('click',function(e){
-  var b=e.target.closest('button');if(!b)return;var v=b.getAttribute('data-v');
-  Array.prototype.forEach.call(document.querySelectorAll('nav button'),function(x){x.classList.toggle('on',x===b);});
-  Array.prototype.forEach.call(document.querySelectorAll('main section'),function(s){s.className=s.id==='v-'+v?'on':'';});
-  if(v==='month')renderMonths();
-  window.scrollTo(0,0);
-});
-$('lead').addEventListener('change',function(){st.lead=+this.value;save('lead',st.lead);renderToday();});
-$('onlyKey').addEventListener('change',function(){st.onlyKey=this.checked;save('onlyKey',st.onlyKey);renderToday();});
-$('adj').addEventListener('input',function(){st.adj=+this.value;save('adj',st.adj);renderAll();});
-$('notifBtn').addEventListener('click',function(){
-  if(!('Notification' in window))return;
-  try{
-    var p=Notification.requestPermission(function(){renderSettings();checkSignals();});
-    if(p&&p.then)p.then(function(){renderSettings();checkSignals();}).catch(function(){renderSettings();});
-  }catch(e){renderSettings();}
-});
-$('testBtn').addEventListener('click',function(){
-  var ok=notify('Календарь пчеловода','Сигнал работает. Так будут приходить напоминания о работах на пасеке.','pch-test');
-  $('notifState').textContent=ok?'Пробный сигнал отправлен.':'Сигнал не отправлен: сначала включите уведомления (или они недоступны в этом окне).';
-});
-$('icsBtn').addEventListener('click',function(){
-  var r=buildIcs();
-  try{
-    var url=URL.createObjectURL(new Blob([r.text],{type:'text/calendar;charset=utf-8'}));
-    var a=document.createElement('a');a.href=url;a.download='kalendar-pchelovoda-'+zone().id+'.ics';
-    document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},4000);
-    $('icsState').textContent='Файл подготовлен: '+r.count+' '+plural(r.count,'работа','работы','работ')+' для зоны «'+zone().name+'». Откройте его на телефоне, чтобы добавить в календарь.';
-  }catch(e){$('icsState').textContent='Не удалось скачать файл в этом окне.';}
-});
-$('resetBtn').addEventListener('click',function(){
-  var y=String(today().getFullYear());
-  Object.keys(st.done).forEach(function(k){if(k.indexOf(y+':')===0)delete st.done[k];});
-  save('done',st.done);renderAll();
-});
-
-renderAll();
-setTimeout(checkSignals,1500);
-setInterval(function(){renderToday();checkSignals();},3600000);
-document.addEventListener('visibilitychange',function(){if(!document.hidden){renderAll();checkSignals();}});
-})();
-</script>
+<script src="app.js"></script>
 </body>
 </html>
