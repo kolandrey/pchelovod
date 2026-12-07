@@ -506,7 +506,40 @@ $('resetBtn').addEventListener('click',function(){
   save('done',st.done);renderAll();
 });
 
+// ================= установка на телефон =================
+var ua=navigator.userAgent||'';
+var isIos=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+var isAndroid=/Android/.test(ua);
+var standalone=(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+var installEvt=null;
+var SHARE='<svg class="share-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg>';
+var IOS_STEPS='<ol><li>Откройте эту страницу в Safari.</li><li>Нажмите «Поделиться» '+SHARE+' внизу экрана.</li><li>Выберите «На экран „Домой“», затем «Добавить».</li></ol>'+
+  '<p class="hint">На экране появится иконка с логотипом усадьбы. Уведомления на айфоне работают только в установленном приложении. Если вы уже вели журнал в браузере — перенесите его через «Копию данных».</p>';
+var ANDROID_STEPS='<ol><li>Откройте меню браузера (три точки вверху).</li><li>Выберите «Установить приложение» или «Добавить на главный экран».</li></ol>';
+function renderInstall(){
+  var box=$('install'),card=$('installCard'),help=$('installHelp');
+  if(standalone){box.className='alert install';box.innerHTML='';card.hidden=true;return;}
+  var body='';
+  if(installEvt)body='<p>Приложение можно установить на это устройство — оно будет открываться с главного экрана и работать без интернета.</p><div class="row"><button class="btn" data-act="install">Установить</button></div>';
+  else if(isIos)body=IOS_STEPS;
+  else if(isAndroid)body=ANDROID_STEPS;
+  card.hidden=!body;help.innerHTML=body;
+  if(body&&!load('installHide',false)){
+    box.className='alert install show';
+    box.innerHTML='<b>Установите приложение на телефон</b>'+body+'<div class="row"><button class="link" data-act="hideInstall">Скрыть</button></div>';
+  }else{box.className='alert install';box.innerHTML='';}
+}
+ACT.install=function(){
+  if(!installEvt)return;
+  var ev=installEvt;installEvt=null;
+  try{ev.prompt();if(ev.userChoice)ev.userChoice.then(renderInstall,renderInstall);}catch(e){renderInstall();}
+};
+ACT.hideInstall=function(){save('installHide',true);renderInstall();};
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();installEvt=e;renderInstall();});
+window.addEventListener('appinstalled',function(){standalone=true;installEvt=null;renderInstall();});
+
 renderAll();
+renderInstall();
 setTimeout(checkSignals,1500);
 setInterval(function(){renderToday();checkSignals();},3600000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&!dlg.open){renderAll();checkSignals();}});

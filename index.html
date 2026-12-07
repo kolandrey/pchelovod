@@ -81,6 +81,10 @@ nav button.on{color:var(--brown);font-weight:700}
 nav button.on svg{stroke:var(--gold)}
 section{display:none} section.on{display:block}
 .task.own{border-left:4px solid var(--lilac)}
+.install{background:#eef4e2;border-color:#c9dba9}
+.install ol,#installHelp ol{margin:6px 0 4px;padding-left:22px;font-size:14.5px}
+.install .row{margin:8px 0 0}
+.share-ic{display:inline-block;width:18px;height:18px;vertical-align:-3px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .chk-ph{width:26px}
 .hive{cursor:pointer}
 .hive:hover{border-color:var(--gold)}
@@ -126,6 +130,7 @@ footer a{color:var(--brown)}
 
 <main class="wrap">
   <section id="v-today" class="on">
+    <div id="install" class="alert install"></div>
     <div id="alert" class="alert" role="status"></div>
     <div class="row" style="margin-top:14px"><button class="btn sec" data-act="addCustom">＋ Своё напоминание</button></div>
     <div id="zoneNote"></div>
@@ -187,6 +192,10 @@ footer a{color:var(--brown)}
       <p>Если весна у вас приходит позже или раньше, чем в среднем по зоне, сдвиньте сроки.</p>
       <input type="range" id="adj" min="-14" max="14" step="1" aria-label="Поправка сроков, дней">
       <p class="hint" id="adjLbl"></p>
+    </div>
+    <div class="card set" id="installCard" hidden>
+      <h3>Установка на телефон</h3>
+      <div id="installHelp"></div>
     </div>
     <div class="card set">
       <h3>Копия данных</h3>
