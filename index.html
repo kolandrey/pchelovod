@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Календарь пчеловода — Усадьба Плетнёво</title>
+<meta name="theme-color" content="#f8f1e3">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{
+  --bg:#f8f1e3; --card:#fffaf0; --ink:#3a2413; --muted:#7c6650; --line:#e6d8bf;
+  --brown:#5a3a1e; --gold:#c98a12; --honey:#f2b01e; --green:#6f9a3a; --lilac:#7d6cc4;
+  --serif: Georgia, "Times New Roman", serif;
+  --sans: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans);padding-bottom:84px}
+button,select,input{font:inherit;color:inherit}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+header{background:linear-gradient(180deg,#fdf6e6,#f8f1e3);border-bottom:1px solid var(--line)}
+.head{display:flex;align-items:center;gap:14px;padding:14px 0}
+.head img{width:64px;height:auto;flex:none}
+.head h1{font:700 22px/1.15 var(--serif);margin:0;color:var(--brown);letter-spacing:.2px}
+.head p{margin:2px 0 0;font-size:13px;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase}
+.zonebar{display:flex;align-items:center;gap:10px;padding:0 0 14px;flex-wrap:wrap}
+.zonebar label{font-size:13px;color:var(--muted)}
+select{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:42px;max-width:100%}
+h2{font:700 20px/1.2 var(--serif);color:var(--brown);margin:26px 0 10px}
+h2 small{font:400 13px var(--sans);color:var(--muted);margin-left:6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:10px 0}
+.zone-note{border-left:4px solid var(--green)}
+.zone-note b{color:var(--brown)}
+.zone-note p{margin:4px 0;font-size:14.5px}
+.task{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:start}
+.task.done .t-title{text-decoration:line-through;color:var(--muted)}
+.task.done .t-text{display:none}
+.chk{width:26px;height:26px;margin:2px 0 0;accent-color:var(--green);cursor:pointer}
+.t-title{font:700 17px/1.3 var(--serif);color:var(--ink)}
+.t-meta{font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin-top:2px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:baseline}
+.key{color:var(--gold);font-weight:600}
+.badge{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12.5px;font-weight:600;background:#f3e3bd;color:#6b4a10}
+.badge.now{background:#dcebc6;color:#3d5c17}
+.badge.late{background:#f3d6cd;color:#7c2f1c}
+.t-text{grid-column:2;font-size:14.5px;margin:6px 0 0}
+.empty{color:var(--muted);font-size:14.5px;padding:6px 0}
+.alert{background:#fff3d1;border:1px solid #ecd08a;border-radius:14px;padding:12px 16px;margin:16px 0 0;display:none}
+.alert.show{display:block}
+.alert b{font-family:var(--serif);color:var(--brown)}
+.alert ul{margin:6px 0 0;padding-left:20px;font-size:14.5px}
+.months{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:thin}
+.months button{flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;cursor:pointer;min-height:40px}
+.months button.on{background:var(--brown);color:#fff8e8;border-color:var(--brown)}
+.months button.cur:not(.on){border-color:var(--gold);color:var(--gold);font-weight:600}
+.gantt{overflow-x:auto}
+.gantt table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:13px}
+.gantt th{font-weight:600;color:var(--muted);text-align:center;padding:4px 0;font-size:12px}
+.gantt td{padding:5px 0;border-top:1px solid var(--line);vertical-align:middle}
+.gantt td.nm,.gantt th:first-child{width:42%;padding-right:10px;line-height:1.25}
+.track{position:relative;height:14px;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(100%/12 - 1px),var(--line) calc(100%/12 - 1px),var(--line) calc(100%/12))}
+.bar{position:absolute;top:2px;height:10px;border-radius:5px;min-width:4px}
+.todayline{position:absolute;top:-5px;bottom:-5px;width:2px;background:#b5533c}
+.mhead{display:grid;grid-template-columns:repeat(12,1fr)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);margin:10px 0 0}
+.btn{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:10px;background:var(--gold);color:#fff;font-weight:600;padding:10px 16px;min-height:44px;cursor:pointer}
+.btn.sec{background:transparent;border:1px solid var(--brown);color:var(--brown)}
+.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
+.set h3{font:700 17px var(--serif);margin:0 0 4px;color:var(--brown)}
+.set p{font-size:14.5px;margin:4px 0 8px;color:var(--ink)}
+.hint{font-size:13.5px;color:var(--muted)}
+input[type=range]{width:100%;accent-color:var(--gold)}
+nav{position:fixed;left:0;right:0;bottom:0;background:#fffaf0;border-top:1px solid var(--line);z-index:5}
+nav .wrap{display:grid;grid-template-columns:repeat(4,1fr);padding:0}
+nav button{background:none;border:0;padding:10px 4px 12px;cursor:pointer;color:var(--muted);font-size:13px;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:60px}
+nav button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav button.on{color:var(--brown);font-weight:700}
+nav button.on svg{stroke:var(--gold)}
+section{display:none} section.on{display:block}
+footer{font-size:12.5px;color:var(--muted);margin:26px 0 10px;text-align:center}
+footer a{color:var(--brown)}
+:focus-visible{outline:2px solid var(--lilac);outline-offset:2px}
+@media (max-width:480px){.head img{width:54px}.head h1{font-size:20px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="head">
+      <img src="logo.png" alt="Логотип «Усадьба Плетнёво»" width="440" height="490">
+      <div>
+        <h1>Календарь пчеловода</h1>
+        <p>Усадьба Плетнёво</p>
+      </div>
+    </div>
+    <div class="zonebar">
+      <label for="zone">Климатическая зона</label>
+      <select id="zone" aria-label="Климатическая зона"></select>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="v-today" class="on">
+    <div id="alert" class="alert" role="status"></div>
+    <div id="zoneNote"></div>
+    <h2>Сейчас <small id="todayLbl"></small></h2>
+    <div id="nowList"></div>
+    <h2>Скоро <small>в ближайшие 30 дней</small></h2>
+    <div id="soonList"></div>
+  </section>
+
+  <section id="v-month">
+    <h2>Работы по месяцам <small id="yearLbl"></small></h2>
+    <div class="months" id="months"></div>
+    <div id="monthList"></div>
+  </section>
+
+  <section id="v-year">
+    <h2>Год на одном листе</h2>
+    <div class="card gantt" id="gantt"></div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <section id="v-set">
+    <h2>Напоминания и настройки</h2>
+    <div class="card set">
+      <h3>Сигнал о работах</h3>
+      <p>Приложение напомнит о ключевых работах заранее и в день начала.</p>
+      <div class="row">
+        <label for="lead">Предупреждать за</label>
+        <select id="lead">
+          <option value="1">1 день</option><option value="3">3 дня</option>
+          <option value="7">7 дней</option><option value="14">14 дней</option>
+        </select>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="onlyKey"> Только ключевые работы</label>
+      </div>
+      <div class="row">
+        <button class="btn" id="notifBtn">Включить уведомления</button>
+        <button class="btn sec" id="testBtn">Проверить сигнал</button>
+      </div>
+      <p class="hint" id="notifState"></p>
+    </div>
+    <div class="card set">
+      <h3>Календарь телефона</h3>
+      <p>Самый надёжный сигнал: добавьте все работы вашей зоны в календарь телефона — он напомнит сам, даже если приложение закрыто.</p>
+      <div class="row"><button class="btn" id="icsBtn">Скачать файл календаря (.ics)</button></div>
+      <p class="hint" id="icsState">Откройте скачанный файл на телефоне — работы появятся в календаре с напоминаниями.</p>
+    </div>
+    <div class="card set">
+      <h3>Поправка на вашу местность</h3>
+      <p>Если весна у вас приходит позже или раньше, чем в среднем по зоне, сдвиньте сроки.</p>
+      <input type="range" id="adj" min="-14" max="14" step="1" aria-label="Поправка сроков, дней">
+      <p class="hint" id="adjLbl"></p>
+    </div>
+    <div class="card set">
+      <h3>Отметки о выполнении</h3>
+      <p class="hint">Отметки хранятся на этом устройстве.</p>
+      <div class="row"><button class="btn sec" id="resetBtn">Сбросить отметки за год</button></div>
+    </div>
+  </section>
+
+  <footer>
+    Сроки ориентировочные: сверяйтесь с погодой и развитием природы на вашей пасеке.<br>
+    © Усадьба Плетнёво · <a href="https://pletenevo.ru" target="_blank" rel="noopener">pletenevo.ru</a>
+  </footer>
+</main>
+
+<nav aria-label="Разделы">
+  <div class="wrap">
+    <button data-v="today" class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>Сегодня</button>
+    <button data-v="month"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Месяц</button>
+    <button data-v="year"><svg viewBox="0 0 24 24"><path d="M4 7h9M7 12h12M4 17h7"/></svg>Год</button>
+    <button data-v="set"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 0112 0c0 6 2 7 2 7H4s2-1 2-7zM10 20a2 2 0 004 0"/></svg>Сигнал</button>
+  </div>
+</nav>
+
+<script src="data.js"></script>
+<script>
+(function(){
+'use strict';
+var MONTHS=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+var MGEN=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+var MSHORT=['Я','Ф','М','А','М','И','И','А','С','О','Н','Д'];
+var CUM=[0,31,59,90,120,151,181,212,243,273,304,334];
+var DAY=86400000;
+
+// ---- хранилище (может быть недоступно) ----
+var mem={};
+function load(k,d){try{var v=localStorage.getItem('pch.'+k);return v===null?d:JSON.parse(v);}catch(e){return (k in mem)?mem[k]:d;}}
+function save(k,v){mem[k]=v;try{localStorage.setItem('pch.'+k,JSON.stringify(v));}catch(e){}}
+
+var st={
+  zone: load('zone','central'),
+  adj: load('adj',0),
+  lead: load('lead',3),
+  onlyKey: load('onlyKey',true),
+  done: load('done',{}),
+  sent: load('sent',{}),
+  month: new Date().getMonth()
+};
+function $(id){return document.getElementById(id);}
+function today(){var d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate());}
+function zone(){return ZONES.filter(function(z){return z.id===st.zone;})[0]||ZONES[1];}
+function doy(md){var p=md.split('-');return CUM[+p[0]-1]+(+p[1]);}
+function shiftOf(t){
+  var z=zone();
+  if(t.s==='sp')return z.sp+st.adj;
+  if(t.s==='su')return z.su+Math.round(st.adj/2);
+  if(t.s==='au')return z.au-st.adj;
+  return 0;
+}
+function clamp(n){return Math.max(1,Math.min(365,n));}
+// все работы года с учётом зоны
+function occ(year){
+  return TASKS.map(function(t){
+    var sh=shiftOf(t), a=clamp(doy(t.from)+sh), b=clamp(doy(t.to)+sh);
+    return {t:t,year:year,a:a,b:b,start:new Date(year,0,a),end:new Date(year,0,b),id:year+':'+t.id};
+  });
+}
+function days(a,b){return Math.round((b-a)/DAY);}
+function fmt(d){return d.getDate()+' '+MGEN[d.getMonth()];}
+function range(o){return fmt(o.start)+' — '+fmt(o.end);}
+function plural(n,a,b,c){var m=n%100,k=n%10;return (m>10&&m<20)?c:k===1?a:(k>=2&&k<=4)?b:c;}
+function inDays(n){return 'через '+n+' '+plural(n,'день','дня','дней');}
+
+function taskCard(o,mode){
+  var t=o.t,c=CATS[t.cat],done=!!st.done[o.id],td=today(),badge='';
+  if(mode!=='plain'){
+    if(td<o.start)badge='<span class="badge">'+inDays(days(td,o.start))+'</span>';
+    else if(td<=o.end){var left=days(td,o.end);badge='<span class="badge now">идёт'+(left>0?', ещё '+left+' '+plural(left,'день','дня','дней'):', последний день')+'</span>';}
+    else if(!done)badge='<span class="badge late">срок прошёл</span>';
+  }
+  return '<div class="card task'+(done?' done':'')+'">'+
+    '<input class="chk" type="checkbox" data-id="'+o.id+'"'+(done?' checked':'')+' aria-label="Выполнено: '+t.title+'">'+
+    '<div><div class="t-title">'+t.title+'</div>'+
+    '<div class="t-meta"><span>'+range(o)+'</span><span><i class="dot" style="background:'+c.color+'"></i>'+c.name+'</span>'+
+    (t.key?'<span class="key">ключевая работа</span>':'')+badge+'</div></div>'+
+    '<div class="t-text">'+t.text+'</div></div>';
+}
+
+function upcoming(){
+  var td=today(),y=td.getFullYear();
+  var all=occ(y).concat(occ(y+1));
+  var now=all.filter(function(o){return o.start<=td&&td<=o.end;});
+  var soon=all.filter(function(o){var n=days(td,o.start);return n>0&&n<=30;}).sort(function(a,b){return a.start-b.start;});
+  return {now:now,soon:soon};
+}
+
+function renderToday(){
+  var z=zone(),u=upcoming(),td=today();
+  $('todayLbl').textContent=fmt(td)+' '+td.getFullYear();
+  $('zoneNote').innerHTML='<div class="card zone-note"><p><b>'+z.name+'.</b> '+z.where+'.</p>'+
+    '<p><b>Медоносы и взяток:</b> '+z.flow+'.</p><p>'+z.note+'</p></div>';
+  $('nowList').innerHTML=u.now.length?u.now.map(function(o){return taskCard(o);}).join(''):'<p class="empty">На сегодня плановых работ нет.</p>';
+  $('soonList').innerHTML=u.soon.length?u.soon.map(function(o){return taskCard(o);}).join(''):'<p class="empty">В ближайшие 30 дней новых работ не начинается.</p>';
+  // сигнал внутри приложения
+  var due=dueList(u);
+  var al=$('alert');
+  if(due.length){
+    al.className='alert show';
+    al.innerHTML='<b>Пора обратить внимание</b><ul>'+due.map(function(d){return '<li>'+d.text+'</li>';}).join('')+'</ul>';
+  }else{al.className='alert';al.innerHTML='';}
+}
+
+// что требует сигнала: начинается сегодня / скоро (в пределах lead) / идёт и не отмечено
+function dueList(u){
+  u=u||upcoming();var td=today(),out=[];
+  u.now.forEach(function(o){
+    if(st.done[o.id]||(st.onlyKey&&!o.t.key))return;
+    var n=days(o.start,td);
+    out.push({key:o.id+':start',fresh:n<=3,text:(n===0?'Сегодня начинается: ':'Идёт срок: ')+o.t.title+' (до '+fmt(o.end)+')'});
+  });
+  u.soon.forEach(function(o){
+    if(st.done[o.id]||(st.onlyKey&&!o.t.key))return;
+    var n=days(td,o.start);
+    if(n<=st.lead)out.push({key:o.id+':pre',fresh:true,text:cap(inDays(n))+': '+o.t.title+' (с '+fmt(o.start)+')'});
+  });
+  return out;
+}
+function cap(s){return s.charAt(0).toUpperCase()+s.slice(1);}
+
+function renderMonths(){
+  var y=today().getFullYear(),cm=today().getMonth();
+  $('yearLbl').textContent=y+' · '+zone().name;
+  $('months').innerHTML=MONTHS.map(function(m,i){
+    return '<button data-m="'+i+'" class="'+(i===st.month?'on':'')+(i===cm?' cur':'')+'">'+m+'</button>';
+  }).join('');
+  var ms=new Date(y,st.month,1),me=new Date(y,st.month+1,0);
+  var list=occ(y).filter(function(o){return o.start<=me&&o.end>=ms;}).sort(function(a,b){return a.start-b.start;});
+  $('monthList').innerHTML=list.length?list.map(function(o){return taskCard(o,'plain');}).join(''):'<p class="empty">В этом месяце плановых работ нет.</p>';
+  var on=$('months').querySelector('.on');
+  if(on&&on.scrollIntoView&&$('v-month').className==='on')on.scrollIntoView({block:'nearest',inline:'center'});
+}
+
+function renderYear(){
+  var td=today(),y=td.getFullYear(),tdoy=CUM[td.getMonth()]+td.getDate();
+  var rows=occ(y).sort(function(a,b){return a.a-b.a;}).map(function(o){
+    var l=(o.a-1)/365*100,w=(o.b-o.a+1)/365*100,c=CATS[o.t.cat].color;
+    return '<tr><td class="nm">'+o.t.title+'</td><td><div class="track" title="'+range(o)+'">'+
+      '<div class="bar" style="left:'+l.toFixed(2)+'%;width:'+w.toFixed(2)+'%;background:'+c+'"></div>'+
+      '<div class="todayline" style="left:'+((tdoy-.5)/365*100).toFixed(2)+'%"></div></div></td></tr>';
+  }).join('');
+  $('gantt').innerHTML='<table><thead><tr><th style="text-align:left">'+zone().name+', '+y+'</th><th><div class="mhead">'+
+    MSHORT.map(function(m,i){return '<span title="'+MONTHS[i]+'">'+m+'</span>';}).join('')+'</div></th></tr></thead><tbody>'+rows+'</tbody></table>';
+  $('legend').innerHTML=Object.keys(CATS).map(function(k){return '<span><i class="dot" style="background:'+CATS[k].color+'"></i>'+CATS[k].name+'</span>';}).join('')+
+    '<span><i class="dot" style="background:#b5533c;border-radius:0;width:2px;height:11px"></i>сегодня</span>';
+}
+
+function renderSettings(){
+  $('lead').value=String(st.lead);
+  $('onlyKey').checked=st.onlyKey;
+  $('adj').value=st.adj;
+  $('adjLbl').textContent=st.adj===0?'Без поправки: сроки как в среднем по зоне.':
+    (st.adj>0?'Холоднее: весенние работы на '+st.adj+' дн. позже, осенние — на '+st.adj+' дн. раньше.'
+             :'Теплее: весенние работы на '+(-st.adj)+' дн. раньше, осенние — на '+(-st.adj)+' дн. позже.');
+  var s=$('notifState'),b=$('notifBtn');
+  if(!('Notification' in window)){s.textContent='Этот браузер не поддерживает уведомления. Сигналы видны при открытии приложения; для напоминаний используйте календарь телефона.';b.disabled=true;}
+  else if(Notification.permission==='granted'){s.textContent='Уведомления включены. Они приходят, когда приложение открыто или установлено на главный экран и запускалось в этот день.';b.textContent='Уведомления включены';b.disabled=true;}
+  else if(Notification.permission==='denied'){s.textContent='Уведомления запрещены в настройках браузера для этого сайта — разрешите их там.';b.disabled=true;}
+  else s.textContent='Нажмите кнопку и разрешите уведомления в окне браузера.';
+}
+
+function renderAll(){renderToday();renderMonths();renderYear();renderSettings();}
+
+// ---- уведомления ----
+var swReg=null;
+if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js').then(function(r){swReg=r;}).catch(function(){});}catch(e){}}
+function notify(title,body,tag){
+  if(!('Notification' in window)||Notification.permission!=='granted')return false;
+  var opt={body:body,icon:'icon-192.png',badge:'icon-192.png',tag:tag||'pch',lang:'ru'};
+  try{
+    if(swReg&&swReg.showNotification){swReg.showNotification(title,opt);return true;}
+    new Notification(title,opt);return true;
+  }catch(e){return false;}
+}
+function checkSignals(){
+  var due=dueList().filter(function(d){return d.fresh&&!st.sent[d.key];});
+  if(!due.length)return;
+  var body=due.slice(0,4).map(function(d){return '• '+d.text;}).join('\n')+(due.length>4?'\n…и ещё '+(due.length-4):'');
+  if(notify('Календарь пчеловода',body,'pch-'+today().getTime())){
+    due.forEach(function(d){st.sent[d.key]=1;});save('sent',st.sent);
+  }
+}
+
+// ---- файл календаря ----
+function pad(n){return (n<10?'0':'')+n;}
+function icsDate(d){return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate());}
+function esc(s){return s.replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n');}
+function fold(line){var out='';while(line.length>60){out+=line.slice(0,60)+'\r\n ';line=line.slice(60);}return out+line;}
+function buildIcs(){
+  var td=today(),y=td.getFullYear(),z=zone();
+  var list=occ(y).filter(function(o){return o.end>=td;}).concat(occ(y+1));
+  if(st.onlyKey)list=list.filter(function(o){return o.t.key;});
+  var L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Usadba Pletnevo//Kalendar pchelovoda//RU','CALSCALE:GREGORIAN','X-WR-CALNAME:Календарь пчеловода'];
+  list.forEach(function(o){
+    var end=new Date(o.end.getTime());end.setDate(end.getDate()+1);
+    L.push('BEGIN:VEVENT','UID:'+o.t.id+'-'+o.year+'-'+z.id+'@pletenevo.ru','DTSTAMP:'+icsDate(td)+'T000000Z',
+      'DTSTART;VALUE=DATE:'+icsDate(o.start),'DTEND;VALUE=DATE:'+icsDate(end),
+      fold('SUMMARY:'+esc('Пасека: '+o.t.title)),
+      fold('DESCRIPTION:'+esc(o.t.text+'\nЗона: '+z.name+'. Усадьба Плетнёво — календарь пчеловода.')),
+      'TRANSP:TRANSPARENT',
+      'BEGIN:VALARM','ACTION:DISPLAY',fold('DESCRIPTION:'+esc('Сегодня начинается: '+o.t.title)),'TRIGGER:PT9H','END:VALARM',
+      'BEGIN:VALARM','ACTION:DISPLAY',fold('DESCRIPTION:'+esc(cap(inDays(st.lead))+': '+o.t.title)),'TRIGGER:-PT'+(st.lead*24-9)+'H','END:VALARM',
+      'END:VEVENT');
+  });
+  L.push('END:VCALENDAR');
+  return {text:L.join('\r\n'),count:list.length};
+}
+
+// ---- события ----
+var zs=$('zone');
+zs.innerHTML=ZONES.map(function(z){return '<option value="'+z.id+'">'+z.name+'</option>';}).join('');
+zs.value=zone().id;
+zs.addEventListener('change',function(){st.zone=zs.value;save('zone',st.zone);renderAll();checkSignals();});
+
+document.addEventListener('change',function(e){
+  var el=e.target;
+  if(el.classList&&el.classList.contains('chk')){
+    if(el.checked)st.done[el.getAttribute('data-id')]=1;else delete st.done[el.getAttribute('data-id')];
+    save('done',st.done);renderToday();renderMonths();
+  }
+});
+$('months').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;st.month=+b.getAttribute('data-m');renderMonths();
+});
+document.querySelector('nav').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;var v=b.getAttribute('data-v');
+  Array.prototype.forEach.call(document.querySelectorAll('nav button'),function(x){x.classList.toggle('on',x===b);});
+  Array.prototype.forEach.call(document.querySelectorAll('main section'),function(s){s.className=s.id==='v-'+v?'on':'';});
+  if(v==='month')renderMonths();
+  window.scrollTo(0,0);
+});
+$('lead').addEventListener('change',function(){st.lead=+this.value;save('lead',st.lead);renderToday();});
+$('onlyKey').addEventListener('change',function(){st.onlyKey=this.checked;save('onlyKey',st.onlyKey);renderToday();});
+$('adj').addEventListener('input',function(){st.adj=+this.value;save('adj',st.adj);renderAll();});
+$('notifBtn').addEventListener('click',function(){
+  if(!('Notification' in window))return;
+  try{
+    var p=Notification.requestPermission(function(){renderSettings();checkSignals();});
+    if(p&&p.then)p.then(function(){renderSettings();checkSignals();}).catch(function(){renderSettings();});
+  }catch(e){renderSettings();}
+});
+$('testBtn').addEventListener('click',function(){
+  var ok=notify('Календарь пчеловода','Сигнал работает. Так будут приходить напоминания о работах на пасеке.','pch-test');
+  $('notifState').textContent=ok?'Пробный сигнал отправлен.':'Сигнал не отправлен: сначала включите уведомления (или они недоступны в этом окне).';
+});
+$('icsBtn').addEventListener('click',function(){
+  var r=buildIcs();
+  try{
+    var url=URL.createObjectURL(new Blob([r.text],{type:'text/calendar;charset=utf-8'}));
+    var a=document.createElement('a');a.href=url;a.download='kalendar-pchelovoda-'+zone().id+'.ics';
+    document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},4000);
+    $('icsState').textContent='Файл подготовлен: '+r.count+' '+plural(r.count,'работа','работы','работ')+' для зоны «'+zone().name+'». Откройте его на телефоне, чтобы добавить в календарь.';
+  }catch(e){$('icsState').textContent='Не удалось скачать файл в этом окне.';}
+});
+$('resetBtn').addEventListener('click',function(){
+  var y=String(today().getFullYear());
+  Object.keys(st.done).forEach(function(k){if(k.indexOf(y+':')===0)delete st.done[k];});
+  save('done',st.done);renderAll();
+});
+
+renderAll();
+setTimeout(checkSignals,1500);
+setInterval(function(){renderToday();checkSignals();},3600000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden){renderAll();checkSignals();}});
+})();
+</script>
+</body>
+</html>
