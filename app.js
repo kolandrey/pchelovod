@@ -513,8 +513,9 @@ var isAndroid=/Android/.test(ua);
 var standalone=(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
 var installEvt=null;
 var SHARE='<svg class="share-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg>';
-var IOS_STEPS='<ol><li>Откройте эту страницу в Safari.</li><li>Нажмите «Поделиться» '+SHARE+' внизу экрана.</li><li>Выберите «На экран „Домой“», затем «Добавить».</li></ol>'+
-  '<p class="hint">На экране появится иконка с логотипом усадьбы. Уведомления на айфоне работают только в установленном приложении. Если вы уже вели журнал в браузере — перенесите его через «Копию данных».</p>';
+var IOS_STEPS='<ol><li>Откройте эту страницу именно в Safari. Если вы перешли по ссылке из мессенджера (MAX, Telegram, WhatsApp) — скопируйте ссылку кнопкой ниже и вставьте её в Safari.</li><li>Нажмите «Поделиться» '+SHARE+' внизу экрана.</li><li>Выберите «На экран „Домой“», затем «Добавить».</li></ol>'+
+  '<div class="row"><button class="btn sec" data-act="copyLink">Скопировать ссылку</button></div>'+
+  '<p class="hint">Пункта «На экран „Домой“» нет? Значит, страница открыта не в Safari, а внутри другого приложения. На экране появится иконка с логотипом усадьбы. Уведомления на айфоне работают только в установленном приложении. Если вы уже вели журнал в браузере — перенесите его через «Копию данных».</p>';
 var ANDROID_STEPS='<ol><li>Откройте меню браузера (три точки вверху).</li><li>Выберите «Установить приложение» или «Добавить на главный экран».</li></ol>';
 function renderInstall(){
   var box=$('install'),card=$('installCard'),help=$('installHelp');
@@ -533,6 +534,12 @@ ACT.install=function(){
   if(!installEvt)return;
   var ev=installEvt;installEvt=null;
   try{ev.prompt();if(ev.userChoice)ev.userChoice.then(renderInstall,renderInstall);}catch(e){renderInstall();}
+};
+ACT.copyLink=function(id,b){
+  var url=location.href.split('#')[0];
+  function ok(){b.textContent='Ссылка скопирована';}
+  function manual(){b.outerHTML='<input type="text" readonly value="'+h(url)+'" style="width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:10px" onfocus="this.select()">';}
+  try{navigator.clipboard.writeText(url).then(ok,manual);}catch(e){manual();}
 };
 ACT.hideInstall=function(){save('installHide',true);renderInstall();};
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();installEvt=e;renderInstall();});
