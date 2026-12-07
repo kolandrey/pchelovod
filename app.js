@@ -224,6 +224,33 @@ function renderCalc(){
   renderPlants();renderCalc();
 })();
 
+// ================= мёд =================
+var KLBL={fast:'быстрая кристаллизация',mid:'средняя кристаллизация',slow:'медленная кристаллизация'};
+function ru(n,d){return n.toFixed(d).replace('.',',');}
+function renderHoney(){
+  $('densRows').innerHTML=DENSITY.map(function(r){
+    return '<tr class="'+(r[0]<=19?'ok':r[0]>=21?'bad':'')+'"><td>'+r[0]+' %</td><td>'+ru(r[1],3)+' г/см³</td><td>'+ru(r[1],2)+' кг</td></tr>';
+  }).join('');
+  $('honeyList').innerHTML=HONEYS.map(function(x){
+    return '<div class="card honey"><div class="h-head"><i class="swatch" style="background:'+x.c+'"></i><span class="p-name">'+x.n+'</span><span class="badge k-'+x.k+'">'+KLBL[x.k]+'</span></div>'+
+      '<dl><dt>Цвет</dt><dd>'+x.look+'.</dd><dt>Вкус и аромат</dt><dd>'+x.taste+'.</dd><dt>Кристаллизация</dt><dd>'+x.cryst+'.</dd><dt>Где добывают</dt><dd>'+x.where+'.</dd></dl></div>';
+  }).join('');
+}
+function renderHoneyCalc(){
+  var m=parseFloat(String($('hMass').value).replace(',','.')),v=parseFloat(String($('hVol').value).replace(',','.')),o=$('hOut');
+  if(!(m>0)||!(v>0)){o.textContent='Укажите вес и объём.';return;}
+  var d=m/v;
+  if(d<1.37||d>1.47){o.innerHTML='Плотность <b>'+ru(d,3)+' г/см³</b> — для мёда так не бывает. Проверьте вес (без тары) и объём.';return;}
+  var w=16+(1.443-d)/0.007,verdict;
+  if(w<=18.5)verdict='Зрелый мёд, хорошо хранится.';
+  else if(w<=20)verdict='В пределах нормы.';
+  else verdict='Выше нормы: мёд незрелый, есть риск брожения.';
+  o.innerHTML='Плотность <b>'+ru(d,3)+' г/см³</b>, влажность примерно <b>'+(w<15?'меньше 15':ru(w,1))+' %</b>. '+verdict;
+}
+$('hMass').addEventListener('input',renderHoneyCalc);
+$('hVol').addEventListener('input',renderHoneyCalc);
+renderHoney();renderHoneyCalc();
+
 // ================= журнал пасеки =================
 function hive(id){return st.hives.filter(function(x){return x.id===id;})[0];}
 function hiveRecs(id){
@@ -484,6 +511,10 @@ function sure(b){ // удаление в два нажатия
 }
 var ACT={
   closeDlg:function(){closeDlg();},
+  refView:function(id){
+    $('paneP').hidden=id!=='p';$('paneH').hidden=id!=='h';
+    Array.prototype.forEach.call($('refSeg').children,function(b){b.classList.toggle('on',b.getAttribute('data-id')===id);});
+  },
   calView:function(id){
     $('paneM').hidden=id!=='m';$('paneY').hidden=id!=='y';
     Array.prototype.forEach.call($('calSeg').children,function(b){b.classList.toggle('on',b.getAttribute('data-id')===id);});

@@ -6,8 +6,8 @@
 <title>Календарь пчеловода — Усадьба Плетнёво</title>
 <meta name="theme-color" content="#f8f1e3">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png?v=2">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
 <style>
 :root{
   --bg:#f8f1e3; --card:#fffaf0; --ink:#3a2413; --muted:#7c6650; --line:#e6d8bf;
@@ -81,6 +81,22 @@ nav button.on{color:var(--brown);font-weight:700}
 nav button.on svg{stroke:var(--gold)}
 section{display:none} section.on{display:block}
 .task.own{border-left:4px solid var(--lilac)}
+.norms{margin:6px 0 10px;padding-left:20px;font-size:14.5px}
+.dens{border-collapse:collapse;width:100%;font-size:14px;margin:4px 0 8px}
+.dens th{font-weight:600;color:var(--muted);font-size:12.5px;text-align:left;padding:4px 6px 4px 0}
+.dens td{border-top:1px solid var(--line);padding:6px 6px 6px 0;font-variant-numeric:tabular-nums}
+.dens tr.ok td:first-child{color:#3d5c17;font-weight:600}
+.dens tr.bad td:first-child{color:#7c2f1c;font-weight:600}
+.honey{padding:12px 16px}
+.honey .h-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.swatch{width:22px;height:22px;border-radius:50%;border:1px solid rgba(58,36,19,.25);flex:none}
+.honey dl{margin:8px 0 0;font-size:14.5px}
+.honey dt{font-size:12.5px;color:var(--muted);margin-top:6px}
+.honey dd{margin:0}
+.badge.k-fast{background:#f3d6cd;color:#7c2f1c}
+.badge.k-mid{background:#f3e3bd;color:#6b4a10}
+.badge.k-slow{background:#dcebc6;color:#3d5c17}
+#hOut b{font-family:var(--serif);font-size:18px;color:var(--brown)}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:0 0 10px}
 .seg button{border:0;background:var(--card);padding:8px 16px;min-height:40px;cursor:pointer}
 .seg button.on{background:var(--brown);color:#fff8e8}
@@ -161,7 +177,9 @@ footer a{color:var(--brown)}
   </section>
 
   <section id="v-plants">
-    <h2>Медоносы <small>кг мёда с гектара</small></h2>
+    <div class="seg" id="refSeg" style="margin-top:18px"><button data-act="refView" data-id="p" class="on">Медоносы</button><button data-act="refView" data-id="h">Мёд</button></div>
+    <div id="paneP">
+    <h2 style="margin-top:8px">Медоносы <small>кг мёда с гектара</small></h2>
     <div class="row">
       <select id="pType" aria-label="Группа растений"></select>
       <select id="pSort" aria-label="Порядок">
@@ -182,6 +200,36 @@ footer a{color:var(--brown)}
       <p id="calcOut" style="margin-top:12px"></p>
     </div>
     <p class="hint">Цифры — справочные диапазоны для сплошного массива в благоприятный год. Фактический взяток зависит от погоды, почвы, сорта и возраста посадок; сроки цветения даны для основных районов произрастания.</p>
+    </div>
+    <div id="paneH" hidden>
+    <h2 style="margin-top:8px">Мёд <small>качество и сорта</small></h2>
+    <div class="card set">
+      <h3>Влажность и плотность</h3>
+      <p>Нормы одинаковы для всех сортов: чем меньше в мёде воды, тем он плотнее и лучше хранится.</p>
+      <ul class="norms">
+        <li><b>Зрелый мёд:</b> влажность 17–19 %.</li>
+        <li><b>Норма по ГОСТ 19792-2017:</b> не более 20 %.</li>
+        <li><b>Выше 21 %</b> мёд незрелый и может забродить.</li>
+        <li><b>Литр зрелого мёда</b> весит не меньше 1,4 кг, трёхлитровая банка — около 4,2–4,3 кг.</li>
+      </ul>
+      <table class="dens"><thead><tr><th>Влажность</th><th>Плотность при 20 °C</th><th>Вес 1 литра</th></tr></thead><tbody id="densRows"></tbody></table>
+      <p class="hint">Другие показатели по тому же ГОСТу: диастазное число не менее 8 единиц Готе, оксиметилфурфураль (ГМФ) не более 25 мг/кг — их определяет лаборатория.</p>
+    </div>
+    <div class="card set">
+      <h3>Проверка по весу</h3>
+      <p>Взвесьте мёд без тары и укажите объём — приложение оценит влажность.</p>
+      <div class="grid2 calc">
+        <label>Вес мёда, кг<input id="hMass" type="number" min="0" max="1000" step="0.01" value="1.43" inputmode="decimal"></label>
+        <label>Объём, л<input id="hVol" type="number" min="0" max="1000" step="0.01" value="1" inputmode="decimal"></label>
+      </div>
+      <p id="hOut" style="margin-top:12px"></p>
+      <p class="hint">Оценка приблизительная: мёд должен быть жидким, около 20 °C, без пены, а объём банки — точным. Точнее влажность показывает рефрактометр.</p>
+    </div>
+    <h2>Сорта мёда</h2>
+    <div class="legend" style="margin:0 0 6px"><span>Кристаллизация:</span><span class="badge k-fast">быстрая</span><span class="badge k-mid">средняя</span><span class="badge k-slow">медленная</span></div>
+    <div id="honeyList"></div>
+    <p class="hint">Описания обобщённые: цвет, вкус и сроки кристаллизации одного сорта меняются от района и года. Нормы ГОСТа перед использованием сверьте с действующей редакцией.</p>
+    </div>
   </section>
 
   <section id="v-journal"><div id="journal"></div></section>
@@ -254,7 +302,7 @@ footer a{color:var(--brown)}
     <button data-v="today" class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>Сегодня</button>
     <button data-v="month"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Календарь</button>
     <button data-v="journal"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M9 9h6M9 13h6"/></svg>Журнал</button>
-    <button data-v="plants"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="2.2"/><path d="M12 6.8V3.5M14 8l2.8-1.7M14 10l2.8 1.7M12 11.200v3.300M10 10l-2.8 1.700M10 8L7.200 6.300M12 14.500V21M12 18c-2 0-3.500-1-4-3M12 19c2 0 3.500-1 4-3"/></svg>Медоносы</button>
+    <button data-v="plants"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="2.2"/><path d="M12 6.8V3.5M14 8l2.8-1.7M14 10l2.8 1.7M12 11.200v3.300M10 10l-2.8 1.700M10 8L7.200 6.300M12 14.500V21M12 18c-2 0-3.500-1-4-3M12 19c2 0 3.500-1 4-3"/></svg>Справочник</button>
     <button data-v="set"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 0112 0c0 6 2 7 2 7H4s2-1 2-7zM10 20a2 2 0 004 0"/></svg>Сигнал</button>
   </div>
 </nav>
