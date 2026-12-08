@@ -262,6 +262,7 @@ function has(v){return v!==''&&v!=null;}
 function queenAge(y){
   if(!(+y))return '';
   var a=today().getFullYear()-(+y);
+  if(a<0)return 'с '+y+' г.';
   return a<=0?'сеголетка':a+' '+plural(a,'год','года','лет');
 }
 function queenLbl(x){
@@ -398,8 +399,8 @@ function seq(a,b){var o=[];for(var i=a;i<=b;i++)o.push([i,i]);return o;}
 // форма записи прямо на странице улья: всё выбирается кнопками
 function recFormHtml(hv,recs){
   var fr=lastVal(recs,'frames'),su=lastVal(recs,'supers'),y=today().getFullYear();
-  var years=seq(y-5,y).reverse(); // новейший год первым
-  if(+hv.queenYear&&(+hv.queenYear<y-5||+hv.queenYear>y))years.push([hv.queenYear,hv.queenYear]);
+  var y1=Math.max(2030,y+4),years=seq(2026,y1); // с 2026 года и вперёд
+  if(+hv.queenYear&&(+hv.queenYear<2026||+hv.queenYear>y1))years.push([hv.queenYear,hv.queenYear]);
   return '<form id="recForm" class="card recform" data-id="'+hv.id+'" novalidate>'+
     '<h3>Новая запись</h3>'+
     '<label class="fl">Дата<input name="date" type="date" required value="'+iso(today())+'"></label>'+
