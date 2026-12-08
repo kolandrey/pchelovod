@@ -38,6 +38,39 @@ var SND={
   over:function(){tone(392,.2,'triangle',.16);tone(330,.2,'triangle',.16,0,.2);tone(262,.45,'triangle',.16,0,.4);},
   start:function(){tone(440,.08,'square',.06);tone(660,.12,'square',.06,0,.08);}
 };
+// ---------- мелодия (своя, играется кодом, без файлов) ----------
+// 8 тактов по 8 восьмых: [нота MIDI, длительность в восьмых], 0 — пауза
+var TUNE=[[76,1],[79,1],[84,2],[79,1],[76,1],[79,2], [81,2],[76,1],[81,1],[84,2],[81,2], [77,1],[81,1],[84,2],[81,1],[77,1],[81,2], [79,2],[83,1],[86,1],[83,2],[79,2],
+          [76,1],[79,1],[84,2],[88,2],[84,2], [81,1],[84,1],[88,2],[84,1],[81,1],[76,2], [77,1],[81,1],[84,1],[81,1],[79,1],[83,1],[86,2], [84,4],[0,2],[79,2]];
+var BASS=[[60,67],[57,64],[53,60],[55,62],[60,67],[57,64],[53,55],[60,67]];   // по такту: основной тон и квинта
+var MEL=(function(){var m={},st=0,i;for(i=0;i<TUNE.length;i++){if(TUNE[i][0])m[st]=TUNE[i];st+=TUNE[i][1];}return m;})();
+var mus={on:false,timer:0,next:0,step:0,out:null};
+function hz(n){return 440*Math.pow(2,(n-69)/12);}
+function mnote(a,n,t,d,type,vol){var o=a.createOscillator(),gn=a.createGain();o.type=type;o.frequency.value=hz(n);
+  gn.gain.setValueAtTime(.0001,t);gn.gain.linearRampToValueAtTime(vol,t+.015);gn.gain.exponentialRampToValueAtTime(.0008,t+d);
+  o.connect(gn);gn.connect(mus.out);o.start(t);o.stop(t+d+.03);}
+function musTick(){
+  var a=ac;if(!a||!mus.on)return;
+  if(mus.next<a.currentTime)mus.next=a.currentTime+.05;
+  var e8=60/(104+Math.min(40,Math.floor(g.score/10)*4))/2;      // темп растёт с уровнем
+  while(mus.next<a.currentTime+.3){
+    var st=mus.step%64,m=MEL[st],bar=Math.floor(st/8),b=BASS[bar],pos=st%8;
+    if(m)mnote(a,m[0],mus.next,m[1]*e8*.95,'triangle',.075);
+    if(pos===0||pos===4)mnote(a,(bar===6&&pos===4?b[1]:b[0])-12,mus.next,e8*1.7,'sine',.09);
+    else if(pos===2||pos===6){mnote(a,b[0],mus.next,e8*.8,'sine',.035);mnote(a,(bar===6&&pos===6?62:b[1]),mus.next,e8*.8,'sine',.03);}
+    mus.next+=e8;mus.step++;
+  }
+}
+function musStart(){
+  if(mus.on)return;var a=audio();if(!a)return;
+  mus.out=a.createGain();mus.out.gain.value=1;mus.out.connect(a.destination);
+  mus.on=true;mus.next=a.currentTime+.12;musTick();mus.timer=setInterval(musTick,90);
+}
+function musStop(){
+  if(!mus.on)return;mus.on=false;clearInterval(mus.timer);
+  try{var o=mus.out,t=ac.currentTime;o.gain.setValueAtTime(1,t);o.gain.linearRampToValueAtTime(0,t+.12);setTimeout(function(){try{o.disconnect();}catch(e){}},400);}catch(e){}
+}
+function musSync(){if(g.state==='play'&&!mute&&visible)musStart();else musStop();}
 function buzz(ms){try{if(!mute&&navigator.vibrate)navigator.vibrate(ms);}catch(e){}}
 
 // ---------- помощники рисования ----------
@@ -329,8 +362,8 @@ function tap(c){
   }else{g.lock=g.time+.36;SND.miss();addPop(s[0],s[1]-30,'мимо','#7c6650');}
 }
 function startGame(){
-  g.state='play';g.score=0;g.lives=3;g.bears=[];g.stars=[];g.pops=[];g.swing=null;g.lock=0;g.spawnIn=.9;g.ending=0;g.lastC=null;g.angry=0;g.newBest=false;
-  SND.start();overlay();
+  g.state='play';g.score=0;g.lives=3;g.bears=[];g.stars=[];g.pops=[];g.swing=null;g.lock=0;g.spawnIn=.9;g.ending=0;g.lastC=null;g.angry=0;g.newBest=false;mus.step=0;
+  overlay();
 }
 function gameOver(){
   g.state='over';g.bears=[];
@@ -372,9 +405,9 @@ function overlay(){
   if(g.state==='menu')h='<h2>Береги мёд!</h2><p>Медведи лезут к улью из четырёх углов. Нажмите на тот угол, откуда вылез медведь, — пчеловод шлёпнет его веником.</p><p>Не успели — медведь унесёт банку мёда. Банок три.</p>'+(g.best?'<p class="g-rec">Ваш рекорд: <b>'+g.best+'</b></p>':'')+'<button class="btn" data-g="start">Играть</button>';
   else if(g.state==='over')h='<h2>Мёд унесли!</h2><p class="g-score">Отбито медведей: <b>'+g.score+'</b></p><p class="g-rec">'+(g.newBest&&g.score>0?'Новый рекорд!':'Рекорд: <b>'+g.best+'</b>')+'</p><button class="btn" data-g="start">Ещё раз</button>';
   else if(g.state==='pause')h='<h2>Пауза</h2><button class="btn" data-g="resume">Продолжить</button>';
-  o.innerHTML=h;o.hidden=!h;
+  o.innerHTML=h;o.hidden=!h;musSync();
   $('gPause').disabled=g.state!=='play';
-  $('gSound').textContent=mute?'Звук выключен':'Звук включён';$('gSound').setAttribute('aria-pressed',mute?'false':'true');
+  $('gSound').textContent=mute?'Звук и музыка выключены':'Звук и музыка включены';$('gSound').setAttribute('aria-pressed',mute?'false':'true');
 }
 function resize(){
   var box=$('gBox');if(!box)return;
@@ -408,7 +441,7 @@ function build(){
 }
 window.PchGame={
   show:function(){build();visible=true;resize();overlay();last=0;if(!raf)raf=requestAnimationFrame(frame);},
-  hide:function(){if(!visible)return;visible=false;pause();if(raf){cancelAnimationFrame(raf);raf=0;}},
-  _g:g,_tap:tap,_step:update
+  hide:function(){if(!visible)return;visible=false;pause();musStop();if(raf){cancelAnimationFrame(raf);raf=0;}},
+  _g:g,_tap:tap,_step:update,_mus:mus
 };
 })();
