@@ -320,18 +320,23 @@ function renderJournal(){
     box.innerHTML=html;return;
   }
   var recs=hiveRecs(hv.id);
-  box.innerHTML='<div class="row"><button class="link" data-act="back">← Все ульи</button></div>'+
+  var prev=neighbor(hv.id,-1),next=neighbor(hv.id,1),flash=st.flash;st.flash=null;
+  box.innerHTML='<div class="row hnav"><button class="link" data-act="back">← Все ульи</button><span class="hnav-r">'+
+    (prev?'<button class="btn sec" data-act="openHive" data-id="'+prev.id+'">‹ '+h(prev.name)+'</button>':'')+
+    (next?'<button class="btn sec" data-act="openHive" data-id="'+next.id+'">'+h(next.name)+' ›</button>':'')+'</span></div>'+
+    (flash?'<p class="flash" role="status">'+h(flash)+'</p>':'')+
     '<h2 style="margin-top:6px">'+h(hv.name)+'</h2>'+
     '<div class="t-meta">'+(hv.type?'<span>'+h(hv.type)+'</span>':'')+queenLbl(hv)+'</div>'+
     (hv.note?'<p class="hint">'+h(hv.note)+'</p>':'')+indicators(recs)+
-    '<div class="row"><button class="btn" data-act="addRec" data-id="'+hv.id+'">＋ Запись</button>'+
+    recFormHtml(hv,recs)+
+    '<div class="row">'+
     '<button class="btn sec" data-act="remindHive" data-id="'+hv.id+'">Напомнить об осмотре</button></div>'+
     (recs.length?recs.map(function(r){
       var line=recLine(r);
       return '<div class="card rec"><div class="t-meta"><b>'+fmtY(parseIso(r.date))+'</b>'+recBadges(r)+'</div>'+
         (line?'<div class="recline">'+line+'</div>':'')+(r.text?'<div class="t-text" style="margin-top:4px">'+h(r.text)+'</div>':'')+
         '<div><button class="link danger" data-act="delRec" data-id="'+r.id+'">Удалить запись</button></div></div>';
-    }).join(''):'<p class="empty">Записей пока нет. Нажмите «＋ Запись» после осмотра.</p>')+
+    }).join(''):'<p class="empty">Записей пока нет.</p>')+
     '<div class="row" style="margin-top:18px"><button class="btn sec" data-act="editHive" data-id="'+hv.id+'">Изменить улей</button>'+
     '<button class="link danger" data-act="delHive" data-id="'+hv.id+'">Удалить улей</button></div>';
 }
@@ -380,42 +385,60 @@ function numOpts(n,sel,empty){
   for(var i=1;i<=n;i++)o+='<option value="'+i+'"'+(String(sel)===String(i)?' selected':'')+'>'+i+'</option>';
   return o;
 }
-function recDlg(hid){
-  var recs=hiveRecs(hid),fr=lastVal(recs,'frames'),su=lastVal(recs,'supers'),hasSu=has(su)&&+su>0,y=today().getFullYear();
-  openDlg('Запись: '+h(hive(hid).name),
-    field('Дата','<input name="date" type="date" required value="'+iso(today())+'">')+
+function rchips(name,vals,sel,cls){
+  return '<div class="chips'+(cls?' '+cls:'')+'">'+vals.map(function(v){
+    return '<label><input type="radio" name="'+name+'" value="'+v[0]+'"'+(String(sel)===String(v[0])?' checked':'')+'><span>'+v[1]+'</span></label>';
+  }).join('')+'</div>';
+}
+function seq(a,b){var o=[];for(var i=a;i<=b;i++)o.push([i,i]);return o;}
+// форма записи прямо на странице улья: всё выбирается кнопками
+function recFormHtml(hv,recs){
+  var fr=lastVal(recs,'frames'),su=lastVal(recs,'supers'),y=today().getFullYear();
+  var years=seq(y-5,y);
+  if(+hv.queenYear&&(+hv.queenYear<y-5||+hv.queenYear>y))years.unshift([hv.queenYear,hv.queenYear]);
+  return '<form id="recForm" class="card recform" data-id="'+hv.id+'" novalidate>'+
+    '<h3>Новая запись</h3>'+
+    '<label class="fl">Дата<input name="date" type="date" required value="'+iso(today())+'"></label>'+
     '<div class="flab">Что сделано</div><div class="chips wide">'+Object.keys(ACTS).map(function(k){
       return '<label><input type="checkbox" name="act_'+k+'"'+(k==='check'?' checked':'')+'><span>'+ACTS[k]+'</span></label>';}).join('')+'</div>'+
-    '<div id="qcBox" hidden>'+field('Год новой матки','<input name="newQueen" type="number" min="2015" max="2100" value="'+y+'">')+'</div>'+
-    '<div class="flab">Сила семьи: 1 — слабая, 5 — очень сильная</div>'+chips('power',5)+
-    '<div class="flab">Заклещёванность: 1 — почти нет, 5 — очень сильная</div>'+chips('mites',5)+
-    field('Количество рамок','<select name="frames">'+numOpts(30,fr,true)+'</select>')+
-    '<label class="cbl"><input type="checkbox" name="hasSuper"'+(hasSu?' checked':'')+'> Установлен магазин</label>'+
-    '<div id="suBox"'+(hasSu?'':' hidden')+'>'+field('Сколько магазинов','<select name="supers">'+numOpts(6,hasSu?su:1,false)+'</select>')+'</div>'+
+    '<div class="flab">Сила семьи: 1 — слабая, 5 — очень сильная</div>'+rchips('power',seq(1,5),'','g5')+
+    '<div class="flab">Заклещёванность: 1 — почти нет, 5 — очень сильная</div>'+rchips('mites',seq(1,5),'','g5')+
+    '<div class="flab">Количество рамок</div>'+rchips('frames',seq(1,30),fr,'g6')+
+    '<div class="flab">Магазины</div>'+rchips('supers',[[0,'Нет']].concat(seq(1,6)),su,'g7')+
+    '<div class="flab">Год матки'+(hv.queenYear?' — сейчас '+h(hv.queenYear)+' ('+queenAge(hv.queenYear)+')':'')+'</div>'+rchips('queenYear',years,hv.queenYear||'','g6')+
+    '<p class="hint" style="margin:6px 0 0">Сменили матку — отметьте «Смена матки» и выберите её год.</p>'+
     '<details class="more"><summary>Дополнительно: расплод, корм, мёд, матка</summary><div class="grid2">'+
-    field('Расплод, рамок','<input name="brood" type="number" min="0" max="30" step="0.5" inputmode="decimal">')+
-    field('Корм, кг','<input name="feed" type="number" min="0" max="80" step="0.5" inputmode="decimal">')+
-    field('Отобрано мёда, кг','<input name="honey" type="number" min="0" max="200" step="0.5" inputmode="decimal">')+
-    field('Матка','<select name="queen">'+Object.keys(QUEEN).map(function(k){return '<option value="'+k+'">'+cap(QUEEN[k])+'</option>';}).join('')+'</select>')+
+    '<label class="fl">Расплод, рамок<input name="brood" type="number" min="0" max="30" step="0.5" inputmode="decimal"></label>'+
+    '<label class="fl">Корм, кг<input name="feed" type="number" min="0" max="80" step="0.5" inputmode="decimal"></label>'+
+    '<label class="fl">Отобрано мёда, кг<input name="honey" type="number" min="0" max="200" step="0.5" inputmode="decimal"></label>'+
+    '<label class="fl">Матка<select name="queen">'+Object.keys(QUEEN).map(function(k){return '<option value="'+k+'">'+cap(QUEEN[k])+'</option>';}).join('')+'</select></label>'+
     '</div></details>'+
-    field('Заметка','<textarea name="text" rows="2" maxlength="600" placeholder="Что увидели, что сделали, чем обработали"></textarea>'),
-    function(){
-      if(!val('date'))return 'Укажите дату.';
-      var acts=Object.keys(ACTS).filter(function(k){return chk('act_'+k);});
-      var r={id:uid(),hive:hid,date:val('date'),acts:acts,power:val('power'),mites:val('mites'),frames:val('frames'),
-        supers:chk('hasSuper')?val('supers'):'0',brood:val('brood'),feed:val('feed'),honey:val('honey'),queen:val('queen'),text:val('text')};
-      if(chk('act_queenChange')&&val('newQueen')){
-        r.newQueen=val('newQueen');
-        var hv=hive(hid);hv.queenYear=r.newQueen;save('hives',st.hives);
-      }
-      st.recs.push(r);save('recs',st.recs);
-    });
+    '<label class="fl">Заметка<textarea name="text" rows="2" maxlength="600" placeholder="Что увидели, что сделали, чем обработали"></textarea></label>'+
+    '<p class="err" id="recErr"></p>'+
+    '<div class="row"><button class="btn" type="submit">Сохранить запись</button></div></form>';
 }
-$('dlgForm').addEventListener('change',function(e){
-  var n=e.target&&e.target.name;
-  if(n==='hasSuper'&&$('suBox'))$('suBox').hidden=!e.target.checked;
-  if(n==='act_queenChange'&&$('qcBox'))$('qcBox').hidden=!e.target.checked;
+$('journal').addEventListener('submit',function(e){
+  var f=e.target;if(!f||f.id!=='recForm')return;
+  e.preventDefault();
+  var hid=f.getAttribute('data-id'),hv=hive(hid);
+  function v(n){var el=f.elements[n];return el?String(el.value).trim():'';}
+  function c(n){var el=f.elements[n];return !!(el&&el.checked);}
+  if(!v('date')){$('recErr').textContent='Укажите дату.';return;}
+  var r={id:uid(),hive:hid,date:v('date'),acts:Object.keys(ACTS).filter(function(k){return c('act_'+k);}),
+    power:v('power'),mites:v('mites'),frames:v('frames'),supers:v('supers'),
+    brood:v('brood'),feed:v('feed'),honey:v('honey'),queen:v('queen'),text:v('text')};
+  var qy=v('queenYear');
+  if(qy&&c('act_queenChange'))r.newQueen=qy;
+  if(qy&&qy!==String(hv.queenYear||'')){hv.queenYear=qy;save('hives',st.hives);}
+  st.recs.push(r);save('recs',st.recs);
+  st.flash='Запись за '+fmt(parseIso(r.date))+' сохранена.';
+  renderJournal();window.scrollTo(0,0);
 });
+function neighbor(id,step){
+  var hs=st.hives.slice().sort(function(a,b){return hiveNum(a)-hiveNum(b)||String(a.name).localeCompare(String(b.name),'ru');});
+  for(var i=0;i<hs.length;i++)if(hs[i].id===id)return hs[i+step]||null;
+  return null;
+}
 function nextNum(){var m=0;st.hives.forEach(function(x){var k=hiveNum(x);if(k<1e9&&k>m)m=k;});return m+1;}
 function bulkDlg(){
   var n=nextNum();
@@ -697,5 +720,5 @@ renderAll();
 renderInstall();
 setTimeout(checkSignals,1500);
 setInterval(function(){renderToday();checkSignals();},3600000);
-document.addEventListener('visibilitychange',function(){if(!document.hidden&&!dlg.open){renderAll();checkSignals();}});
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&!dlg.open){renderToday();renderMonths();renderYear();checkSignals();}});
 })();
