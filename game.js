@@ -51,6 +51,7 @@ function mnote(a,n,t,d,type,vol){var o=a.createOscillator(),gn=a.createGain();o.
   o.connect(gn);gn.connect(mus.out);o.start(t);o.stop(t+d+.03);}
 function musTick(){
   var a=ac;if(!a||!mus.on)return;
+  if(g.state!=='play'||!visible||document.hidden){musStop();return;}
   if(mus.next<a.currentTime)mus.next=a.currentTime+.05;
   var e8=60/(104+Math.min(40,Math.floor(g.score/10)*4))/2;      // темп растёт с уровнем
   while(mus.next<a.currentTime+.3){

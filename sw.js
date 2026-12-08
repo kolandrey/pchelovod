@@ -1,5 +1,5 @@
 // Сервис-воркер: работа без сети и показ уведомлений.
-var CACHE = 'pch-v19';
+var CACHE = 'pch-v20';
 var FILES = ['./', 'index.html', 'data.js', 'app.js', 'game.js', 'logo.png', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'manifest.webmanifest'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
