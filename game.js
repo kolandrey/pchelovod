@@ -121,14 +121,14 @@ function drawHive(){
   c.fillStyle='#8a6236';rr(c,x-42,y-18,84,6,2);c.fill();
   c.fillStyle='#b98d55';c.beginPath();c.moveTo(x-20,y-13);c.lineTo(x+20,y-13);c.lineTo(x+25,y-8);c.lineTo(x-25,y-8);c.fill();
   // нижний корпус
-  gr=c.createLinearGradient(x-38,0,x+38,0);gr.addColorStop(0,'#e0a91a');gr.addColorStop(.3,'#f8cf45');gr.addColorStop(1,'#d59b12');
-  c.fillStyle=gr;rr(c,x-38,y-54,76,37,3);c.fill();c.strokeStyle='#a87808';c.lineWidth=1;c.stroke();
-  c.strokeStyle='rgba(150,100,0,.35)';for(i=1;i<3;i++){c.beginPath();c.moveTo(x-37,y-54+i*12.3);c.lineTo(x+37,y-54+i*12.3);c.stroke();}
+  gr=c.createLinearGradient(x-38,0,x+38,0);gr.addColorStop(0,'#d9b074');gr.addColorStop(.3,'#f3d9a4');gr.addColorStop(1,'#cfa466');
+  c.fillStyle=gr;rr(c,x-38,y-54,76,37,3);c.fill();c.strokeStyle='#8f6a3a';c.lineWidth=1;c.stroke();
+  c.strokeStyle='rgba(120,80,30,.35)';for(i=1;i<3;i++){c.beginPath();c.moveTo(x-37,y-54+i*12.3);c.lineTo(x+37,y-54+i*12.3);c.stroke();}
   c.fillStyle='#2b1a0c';rr(c,x-15,y-24,30,5.5,2.5);c.fill();
   // верхний корпус
-  gr=c.createLinearGradient(x-38,0,x+38,0);gr.addColorStop(0,'#3f7fbd');gr.addColorStop(.3,'#6aa9e0');gr.addColorStop(1,'#3874b0');
-  c.fillStyle=gr;rr(c,x-38,y-91,76,37,3);c.fill();c.strokeStyle='#285a8c';c.stroke();
-  c.strokeStyle='rgba(20,60,110,.35)';for(i=1;i<3;i++){c.beginPath();c.moveTo(x-37,y-91+i*12.3);c.lineTo(x+37,y-91+i*12.3);c.stroke();}
+  gr=c.createLinearGradient(x-38,0,x+38,0);gr.addColorStop(0,'#d9b074');gr.addColorStop(.3,'#f3d9a4');gr.addColorStop(1,'#cfa466');
+  c.fillStyle=gr;rr(c,x-38,y-91,76,37,3);c.fill();c.strokeStyle='#8f6a3a';c.stroke();
+  c.strokeStyle='rgba(120,80,30,.35)';for(i=1;i<3;i++){c.beginPath();c.moveTo(x-37,y-91+i*12.3);c.lineTo(x+37,y-91+i*12.3);c.stroke();}
   c.fillStyle='#2b1a0c';circ(c,x+22,y-66,3.2);c.fill();
   c.fillStyle='#fff6dc';rr(c,x-22,y-80,34,13,2);c.fill();c.strokeStyle='#c98a12';c.lineWidth=.8;c.stroke();
   c.fillStyle='#5a3a1e';c.font='bold 7.5px Georgia,serif';c.textAlign='center';c.textBaseline='middle';c.fillText('ПСАЛОМ',x-5,y-73);
