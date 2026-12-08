@@ -91,7 +91,7 @@ function customCard(c,when,plain){
   return '<div class="card task own">'+
     (primary?'<input class="chk" type="checkbox" data-cid="'+c.id+'" aria-label="Выполнено: '+h(c.title)+'">':'<span class="chk-ph"></span>')+
     '<div><div class="t-title">'+h(c.title)+'</div>'+
-    '<div class="t-meta"><span>'+(d.getFullYear()===td.getFullYear()?fmt(d):fmtY(d))+'</span><span><i class="dot" style="background:var(--lilac)"></i>Своё напоминание</span>'+
+    '<div class="t-meta"><span>'+(d.getFullYear()===td.getFullYear()?fmt(d):fmtY(d))+(c.time?' в '+h(c.time):'')+'</span><span><i class="dot" style="background:var(--lilac)"></i>Своё напоминание</span>'+
     (rl?'<span>'+rl+'</span>':'')+badge+'</div></div>'+
     (c.note?'<div class="t-text">'+h(c.note)+'</div>':'')+'</div>';
 }
@@ -137,7 +137,11 @@ function dueList(u){
   activeCustom().forEach(function(c){
     var n=days(td,parseIso(c.date));
     if(n<0)out.push({key:'c:'+c.id+':'+c.date+':late',fresh:true,text:'Просрочено: '+c.title});
-    else if(n===0)out.push({key:'c:'+c.id+':'+c.date+':start',fresh:true,text:'Сегодня: '+c.title});
+    else if(n===0){
+      var nw=new Date(),hm=pad(nw.getHours())+':'+pad(nw.getMinutes());
+      if(c.time&&hm<c.time)out.push({key:'c:'+c.id+':'+c.date+':soon',fresh:true,text:'Сегодня в '+c.time+': '+c.title});
+      else out.push({key:'c:'+c.id+':'+c.date+':start',fresh:true,text:(c.time?'Пора ('+c.time+'): ':'Сегодня: ')+c.title});
+    }
     else if(n<=st.lead)out.push({key:'c:'+c.id+':'+c.date+':pre',fresh:true,text:cap(inDays(n))+': '+c.title});
   });
   u.now.forEach(function(o){
@@ -402,14 +406,14 @@ function recFormHtml(hv,recs){
   var y1=Math.max(2030,y+4),years=seq(2026,y1); // с 2026 года и вперёд
   if(+hv.queenYear&&(+hv.queenYear<2026||+hv.queenYear>y1))years.push([hv.queenYear,hv.queenYear]);
   return '<form id="recForm" class="card recform" data-id="'+hv.id+'" novalidate>'+
-    '<h3>Новая запись</h3>'+
+    '<h3>Состояние улья</h3><p class="hint" style="margin:0">Показаны последние отметки. Измените нужное и нажмите «Сохранить».</p>'+
     '<label class="fl">Дата<input name="date" type="date" required value="'+iso(today())+'"></label>'+
     '<div class="flab">Что сделано</div><div class="chips wide">'+Object.keys(ACTS).map(function(k){
       return '<label><input type="checkbox" name="act_'+k+'"'+(k==='check'?' checked':'')+'><span>'+ACTS[k]+'</span></label>';}).join('')+'</div>'+
-    '<div class="flab">Сила семьи: 1 — слабая, 5 — очень сильная</div>'+rchips('power',seq(1,5),'','g5')+
-    '<div class="flab">Заклещёванность: 1 — почти нет, 5 — очень сильная</div>'+rchips('mites',seq(1,5),'','g5')+
+    '<div class="flab">Сила семьи: 1 — слабая, 5 — очень сильная</div>'+rchips('power',seq(1,5),lastVal(recs,'power'),'g5')+
+    '<div class="flab">Заклещёванность: 1 — почти нет, 5 — очень сильная</div>'+rchips('mites',seq(1,5),lastVal(recs,'mites'),'g5')+
     '<div class="flab">Количество рамок</div>'+rchips('frames',seq(1,30),fr,'g6')+
-    '<div class="flab">Расплодных рамок</div>'+rchips('brood',seq(0,8),'','g9')+
+    '<div class="flab">Расплодных рамок</div>'+rchips('brood',seq(0,8),lastVal(recs,'brood'),'g9')+
     '<div class="flab">Магазины</div>'+rchips('supers',[[0,'Нет']].concat(seq(1,6)),su,'g7')+
     '<div class="flab">Год матки'+(hv.queenYear?' — сейчас '+h(hv.queenYear)+' ('+queenAge(hv.queenYear)+')':'')+'</div>'+rchips('queenYear',years,hv.queenYear||'','g6')+
     '<p class="hint" style="margin:6px 0 0">Сменили матку — отметьте «Смена матки» и выберите её год.</p>'+
@@ -420,7 +424,7 @@ function recFormHtml(hv,recs){
     '</div></details>'+
     '<label class="fl">Заметка<textarea name="text" rows="2" maxlength="600" placeholder="Что увидели, что сделали, чем обработали"></textarea></label>'+
     '<p class="err" id="recErr"></p>'+
-    '<div class="row"><button class="btn" type="submit">Сохранить запись</button></div></form>';
+    '<div class="row"><button class="btn" type="submit">Сохранить</button></div></form>';
 }
 $('journal').addEventListener('submit',function(e){
   var f=e.target;if(!f||f.id!=='recForm')return;
@@ -435,8 +439,14 @@ $('journal').addEventListener('submit',function(e){
   var qy=v('queenYear');
   if(qy&&c('act_queenChange'))r.newQueen=qy;
   if(qy&&qy!==String(hv.queenYear||'')){hv.queenYear=qy;save('hives',st.hives);}
-  st.recs.push(r);save('recs',st.recs);
-  st.flash='Запись за '+fmt(parseIso(r.date))+' сохранена.';
+  var old=st.recs.filter(function(x){return x.hive===hid&&x.date===r.date;})[0];
+  if(old){ // запись за этот день уже есть — обновляем её, а не плодим дубли
+    ['feed','honey','queen','text'].forEach(function(k){if(!has(r[k]))r[k]=old[k]||'';});
+    if(!r.newQueen&&old.newQueen)r.newQueen=old.newQueen;
+    r.id=old.id;st.recs[st.recs.indexOf(old)]=r;
+  }else st.recs.push(r);
+  save('recs',st.recs);
+  st.flash='Запись за '+fmt(parseIso(r.date))+(old?' обновлена.':' сохранена.');
   renderJournal();window.scrollTo(0,0);
 });
 $('journal').addEventListener('change',function(e){
@@ -480,6 +490,7 @@ function customDlg(c,preset){
   openDlg(c.id?'Изменить напоминание':'Своё напоминание',
     field('Что нужно сделать','<input name="title" type="text" maxlength="80" required value="'+h(c.title||preset.title||'')+'" placeholder="Например: проверить маточники">')+
     '<div class="grid2">'+field('Когда','<input name="date" type="date" required value="'+h(c.date||preset.date||iso(today()))+'">')+
+    field('Время (необязательно)','<input name="time" type="time" value="'+h(c.time||preset.time||'')+'">')+
     field('Повтор','<select name="rep">'+REPS.map(function(r){return '<option value="'+r[0]+'"'+(r[0]===rep?' selected':'')+'>'+r[1]+'</option>';}).join('')+'</select>')+'</div>'+
     field('Заметка','<textarea name="note" rows="2" maxlength="300">'+h(c.note||'')+'</textarea>')+
     '<p class="hint">Повторяющееся напоминание после отметки «выполнено» переносится на следующий срок.</p>',
@@ -487,7 +498,7 @@ function customDlg(c,preset){
       if(!val('title'))return 'Напишите, что нужно сделать.';
       if(!val('date'))return 'Укажите дату.';
       var o=c.id?c:{id:uid()};
-      o.title=val('title');o.date=val('date');o.rep=val('rep');o.note=val('note');o.done=false;
+      o.title=val('title');o.date=val('date');o.time=val('time');o.rep=val('rep');o.note=val('note');o.done=false;
       if(!c.id)st.custom.push(o);
       save('custom',st.custom);
     });
@@ -497,7 +508,7 @@ function renderCustomList(){
   var list=st.custom.slice().sort(function(a,b){return (a.done?1:0)-(b.done?1:0)||(a.date<b.date?-1:1);});
   $('customList').innerHTML=list.length?list.map(function(c){
     var rl=repLabel(c);
-    return '<div class="crow'+(c.done?' done':'')+'"><div><b>'+h(c.title)+'</b><br><span class="hint">'+fmtY(parseIso(c.date))+(rl?' · '+rl:'')+(c.done?' · выполнено':'')+'</span></div>'+
+    return '<div class="crow'+(c.done?' done':'')+'"><div><b>'+h(c.title)+'</b><br><span class="hint">'+fmtY(parseIso(c.date))+(c.time?' в '+h(c.time):'')+(rl?' · '+rl:'')+(c.done?' · выполнено':'')+'</span></div>'+
       '<div class="cbtn"><button class="link" data-act="editCustom" data-id="'+c.id+'">Изменить</button>'+
       '<button class="link danger" data-act="delCustom" data-id="'+c.id+'">Удалить</button></div></div>';
   }).join(''):'<p class="hint">Своих напоминаний пока нет.</p>';
@@ -568,12 +579,13 @@ function buildIcs(){
   cs.forEach(function(c){
     var d=parseIso(c.date);
     L.push('BEGIN:VEVENT','UID:own-'+c.id+'@pletenevo.ru','DTSTAMP:'+stamp,
-      'DTSTART;VALUE=DATE:'+icsDate(d),'DTEND;VALUE=DATE:'+icsDate(addDays(d,1)),
+      (c.time?'DTSTART:'+icsDate(d)+'T'+c.time.replace(':','')+'00':'DTSTART;VALUE=DATE:'+icsDate(d)),
+      (c.time?'DURATION:PT30M':'DTEND;VALUE=DATE:'+icsDate(addDays(d,1))),
       fold('SUMMARY:'+esc('Пасека: '+c.title)));
     if(c.note)L.push(fold('DESCRIPTION:'+esc(c.note)));
     if(c.rep==='year')L.push('RRULE:FREQ=YEARLY');
     else if(c.rep&&c.rep!=='none')L.push('RRULE:FREQ=DAILY;INTERVAL='+(+c.rep));
-    L.push('TRANSP:TRANSPARENT','BEGIN:VALARM','ACTION:DISPLAY',fold('DESCRIPTION:'+esc(c.title)),'TRIGGER:PT9H','END:VALARM','END:VEVENT');
+    L.push('TRANSP:TRANSPARENT','BEGIN:VALARM','ACTION:DISPLAY',fold('DESCRIPTION:'+esc(c.title)),(c.time?'TRIGGER:PT0M':'TRIGGER:PT9H'),'END:VALARM','END:VEVENT');
   });
   L.push('END:VCALENDAR');
   return {text:L.join('\r\n'),count:list.length+cs.length};
@@ -731,6 +743,6 @@ window.addEventListener('appinstalled',function(){standalone=true;installEvt=nul
 renderAll();
 renderInstall();
 setTimeout(checkSignals,1500);
-setInterval(function(){renderToday();checkSignals();},3600000);
+setInterval(function(){renderToday();checkSignals();},60000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&!dlg.open){renderToday();renderMonths();renderYear();checkSignals();}});
 })();
