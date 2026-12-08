@@ -3,11 +3,11 @@
 (function(){
 'use strict';
 var W=360,H=460;                         // логический размер поля
-var HIVE={x:180,y:262};                  // точка земли под ульем
-var HOME={x:180,y:340};                  // где стоит пчеловод (ступни)
+var HIVE={x:134,y:312},HS=.82;                  // точка земли под ульем
+var HOME={x:226,y:322};                  // где стоит пчеловод (ступни)
 var SHOWN=[[78,114],[282,114],[86,386],[274,386]];   // где голова медведя, когда он вылез
 var CORN=[[0,0],[W,0],[0,H],[W,H]];
-var JARS=[[124,262],[236,262],[108,268]];
+var JARS=[[88,316],[181,317],[100,323]];
 var LS='pch.game.';
 function lget(n,d){try{var v=localStorage.getItem(LS+n);return v==null?d:JSON.parse(v);}catch(e){return d;}}
 function lset(n,v){try{localStorage.setItem(LS+n,JSON.stringify(v));}catch(e){}}
@@ -149,6 +149,7 @@ function drawJar(x,y,s){
 }
 function drawHive(){
   var x=HIVE.x,y=HIVE.y,c=ctx,gr,i;
+  c.save();c.translate(x,y);c.scale(HS,HS);c.translate(-x,-y);
   c.fillStyle='rgba(30,60,20,.25)';ell(c,x,y+2,54,9);c.fill();
   c.fillStyle='#6b4a2a';c.fillRect(x-35,y-13,8,13);c.fillRect(x+27,y-13,8,13);c.fillStyle='#4f351c';c.fillRect(x-35,y-3,8,3);c.fillRect(x+27,y-3,8,3);
   c.fillStyle='#8a6236';rr(c,x-42,y-18,84,6,2);c.fill();
@@ -165,11 +166,26 @@ function drawHive(){
   c.fillStyle='#2b1a0c';circ(c,x+22,y-66,3.2);c.fill();
   c.fillStyle='#fff6dc';rr(c,x-22,y-80,34,13,2);c.fill();c.strokeStyle='#c98a12';c.lineWidth=.8;c.stroke();
   c.fillStyle='#5a3a1e';c.font='bold 7.5px Georgia,serif';c.textAlign='center';c.textBaseline='middle';c.fillText('ПСАЛОМ',x-5,y-73);
-  // крыша
-  gr=c.createLinearGradient(0,y-108,0,y-90);gr.addColorStop(0,'#c9553c');gr.addColorStop(1,'#93321f');
-  c.fillStyle=gr;c.beginPath();c.moveTo(x-47,y-91);c.lineTo(x+47,y-91);c.lineTo(x+41,y-106);c.lineTo(x-41,y-106);c.closePath();c.fill();
-  c.fillStyle='#7a2616';rr(c,x-48,y-95,96,6,2);c.fill();
-  c.strokeStyle='rgba(255,255,255,.35)';c.lineWidth=1.5;c.beginPath();c.moveTo(x-36,y-103);c.lineTo(x+10,y-103);c.stroke();
+  // соломенная крыша домиком
+  gr=c.createLinearGradient(0,y-128,0,y-86);gr.addColorStop(0,'#f1d37c');gr.addColorStop(1,'#c2933a');
+  c.fillStyle=gr;c.beginPath();c.moveTo(x,y-130);c.lineTo(x+54,y-88);
+  for(i=0;i<=18;i++)c.lineTo(x+54-i*6,y-(i%2?82:88));
+  c.closePath();c.fill();c.strokeStyle='#9c7426';c.lineWidth=1;c.stroke();
+  c.strokeStyle='rgba(130,92,24,.55)';c.lineWidth=.9;for(i=-8;i<=8;i++){c.beginPath();c.moveTo(x+i*1.2,y-126);c.lineTo(x+i*6.2,y-86);c.stroke();}
+  c.strokeStyle='rgba(255,240,180,.6)';for(i=-7;i<=7;i+=2){c.beginPath();c.moveTo(x+i*2.4+1,y-116);c.lineTo(x+i*5+1,y-96);c.stroke();}
+  c.strokeStyle='#8f6a22';c.lineWidth=2;c.beginPath();c.moveTo(x-30,y-106);c.quadraticCurveTo(x,y-101,x+30,y-106);c.stroke();
+  c.fillStyle='#d9ad4c';c.beginPath();c.moveTo(x-7,y-124);c.lineTo(x,y-136);c.lineTo(x+7,y-124);c.closePath();c.fill();c.strokeStyle='#9c7426';c.lineWidth=1;c.stroke();
+  c.restore();
+}
+function drawSign(){
+  var c=ctx,x=180,y=343,w=128,h=21,gr;
+  c.fillStyle='rgba(30,60,20,.22)';ell(c,x,y+h/2+3,w/2,4);c.fill();
+  c.fillStyle='#b5371f';c.beginPath();c.moveTo(x-w/2-12,y-h/2+4);c.lineTo(x-w/2+6,y-h/2+4);c.lineTo(x-w/2+6,y+h/2+4);c.lineTo(x-w/2-12,y+h/2+4);c.lineTo(x-w/2-5,y+4);c.closePath();c.fill();
+  c.beginPath();c.moveTo(x+w/2+12,y-h/2+4);c.lineTo(x+w/2-6,y-h/2+4);c.lineTo(x+w/2-6,y+h/2+4);c.lineTo(x+w/2+12,y+h/2+4);c.lineTo(x+w/2+5,y+4);c.closePath();c.fill();
+  gr=c.createLinearGradient(0,y-h/2,0,y+h/2);gr.addColorStop(0,'#fffaf0');gr.addColorStop(1,'#f3e3bd');
+  c.fillStyle=gr;rr(c,x-w/2,y-h/2,w,h,6);c.fill();c.strokeStyle='#c98a12';c.lineWidth=1.6;c.stroke();
+  c.strokeStyle='rgba(201,138,18,.45)';c.lineWidth=.8;rr(c,x-w/2+3,y-h/2+3,w-6,h-6,4);c.stroke();
+  c.fillStyle='#5a3a1e';c.font='bold 11px Georgia,serif';c.textAlign='center';c.textBaseline='middle';c.fillText('УСАДЬБА ПЛЕТНЁВО',x,y+.5);
 }
 function drawBee(x,y,t,dir){
   var c=ctx;c.save();c.translate(x,y);c.scale(dir,1);
@@ -181,7 +197,7 @@ function drawBee(x,y,t,dir){
 function drawBees(dt){
   var sp=1+g.angry*2.2,i,b;
   for(i=0;i<bees.length;i++){b=bees[i];b.a+=b.s*dt*sp;b.h+=dt*3;
-    var r=b.r*(1+g.angry*.5),x=HIVE.x+Math.cos(b.a)*r,y=HIVE.y-52+Math.sin(b.a)*r*b.ry+Math.sin(b.h)*4;
+    var r=b.r*(1+g.angry*.5),x=HIVE.x+Math.cos(b.a)*r,y=HIVE.y-44+Math.sin(b.a)*r*b.ry+Math.sin(b.h)*4;
     drawBee(x,y,g.time+i,(-Math.sin(b.a)*b.s)>0?1:-1);}
 }
 function drawClouds(dt){
@@ -392,6 +408,7 @@ function draw(dt){
   drawHive();
   for(i=0;i<g.lives&&i<3;i++)drawJar(JARS[i][0],JARS[i][1],1);
   drawBees(dt);
+  drawSign();
   if(!behind)drawKeeper(P);
   c.drawImage(fg,0,0,W,H);
   drawFx(dt);
