@@ -398,8 +398,8 @@ function seq(a,b){var o=[];for(var i=a;i<=b;i++)o.push([i,i]);return o;}
 // форма записи прямо на странице улья: всё выбирается кнопками
 function recFormHtml(hv,recs){
   var fr=lastVal(recs,'frames'),su=lastVal(recs,'supers'),y=today().getFullYear();
-  var years=seq(y-5,y);
-  if(+hv.queenYear&&(+hv.queenYear<y-5||+hv.queenYear>y))years.unshift([hv.queenYear,hv.queenYear]);
+  var years=seq(y-5,y).reverse(); // новейший год первым
+  if(+hv.queenYear&&(+hv.queenYear<y-5||+hv.queenYear>y))years.push([hv.queenYear,hv.queenYear]);
   return '<form id="recForm" class="card recform" data-id="'+hv.id+'" novalidate>'+
     '<h3>Новая запись</h3>'+
     '<label class="fl">Дата<input name="date" type="date" required value="'+iso(today())+'"></label>'+
@@ -408,11 +408,11 @@ function recFormHtml(hv,recs){
     '<div class="flab">Сила семьи: 1 — слабая, 5 — очень сильная</div>'+rchips('power',seq(1,5),'','g5')+
     '<div class="flab">Заклещёванность: 1 — почти нет, 5 — очень сильная</div>'+rchips('mites',seq(1,5),'','g5')+
     '<div class="flab">Количество рамок</div>'+rchips('frames',seq(1,30),fr,'g6')+
+    '<div class="flab">Расплодных рамок</div>'+rchips('brood',seq(0,8),'','g9')+
     '<div class="flab">Магазины</div>'+rchips('supers',[[0,'Нет']].concat(seq(1,6)),su,'g7')+
     '<div class="flab">Год матки'+(hv.queenYear?' — сейчас '+h(hv.queenYear)+' ('+queenAge(hv.queenYear)+')':'')+'</div>'+rchips('queenYear',years,hv.queenYear||'','g6')+
     '<p class="hint" style="margin:6px 0 0">Сменили матку — отметьте «Смена матки» и выберите её год.</p>'+
-    '<details class="more"><summary>Дополнительно: расплод, корм, мёд, матка</summary><div class="grid2">'+
-    '<label class="fl">Расплод, рамок<input name="brood" type="number" min="0" max="30" step="0.5" inputmode="decimal"></label>'+
+    '<details class="more"><summary>Дополнительно: корм, мёд, матка</summary><div class="grid2">'+
     '<label class="fl">Корм, кг<input name="feed" type="number" min="0" max="80" step="0.5" inputmode="decimal"></label>'+
     '<label class="fl">Отобрано мёда, кг<input name="honey" type="number" min="0" max="200" step="0.5" inputmode="decimal"></label>'+
     '<label class="fl">Матка<select name="queen">'+Object.keys(QUEEN).map(function(k){return '<option value="'+k+'">'+cap(QUEEN[k])+'</option>';}).join('')+'</select></label>'+
