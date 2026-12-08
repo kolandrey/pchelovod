@@ -257,22 +257,48 @@ function hiveRecs(id){
   return st.recs.filter(function(r){return r.hive===id;}).sort(function(a,b){return a.date===b.date?(a.id<b.id?1:-1):(a.date<b.date?1:-1);});
 }
 function lastVal(recs,f){for(var i=0;i<recs.length;i++)if(recs[i][f]!==''&&recs[i][f]!=null)return recs[i][f];return '';}
+var ACTS={check:'Осмотр',feed:'Подкормка',treat:'Обработка',honey:'Откачка мёда',queenChange:'Смена матки'};
+function has(v){return v!==''&&v!=null;}
+function queenAge(y){
+  if(!(+y))return '';
+  var a=today().getFullYear()-(+y);
+  return a<=0?'сеголетка':a+' '+plural(a,'год','года','лет');
+}
+function queenLbl(x){
+  if(!x.queenYear)return '';
+  return '<span>матка '+h(x.queenYear)+' г. ('+queenAge(x.queenYear)+')</span>';
+}
+function hiveNum(x){var k=parseInt(String(x.name).replace(/\D+/g,''),10);return isNaN(k)?1e9:k;}
 function indicators(recs){
-  var s=lastVal(recs,'strength'),b=lastVal(recs,'brood'),f=lastVal(recs,'feed'),q=lastVal(recs,'queen'),out=[];
-  if(s!=='')out.push('<span><b>'+h(s)+'</b> улочек</span>');
-  if(b!=='')out.push('<span><b>'+h(b)+'</b> рамок расплода</span>');
-  if(f!=='')out.push('<span><b>'+h(f)+'</b> кг корма</span>');
+  var p=lastVal(recs,'power'),s=lastVal(recs,'strength'),mt=lastVal(recs,'mites'),fr=lastVal(recs,'frames'),su=lastVal(recs,'supers'),
+      b=lastVal(recs,'brood'),f=lastVal(recs,'feed'),q=lastVal(recs,'queen'),out=[];
+  if(has(p))out.push('<span>сила <b>'+h(p)+'</b>/5</span>');
+  else if(has(s))out.push('<span><b>'+h(s)+'</b> улочек</span>');
+  if(has(mt))out.push('<span>клещ <b>'+h(mt)+'</b>/5</span>');
+  if(has(fr))out.push('<span><b>'+h(fr)+'</b> '+plural(+fr,'рамка','рамки','рамок')+'</span>');
+  if(has(su)&&+su>0)out.push('<span>магазинов: <b>'+h(su)+'</b></span>');
+  if(has(b))out.push('<span><b>'+h(b)+'</b> рамок расплода</span>');
+  if(has(f))out.push('<span><b>'+h(f)+'</b> кг корма</span>');
   if(q)out.push('<span>матка: '+QUEEN[q]+'</span>');
   return out.length?'<div class="ind">'+out.join('')+'</div>':'';
 }
 function recLine(r){
   var p=[];
-  if(r.strength!=='')p.push(h(r.strength)+' ул.');
-  if(r.brood!=='')p.push('расплод '+h(r.brood)+' рам.');
-  if(r.feed!=='')p.push('корм '+h(r.feed)+' кг');
+  if(has(r.power))p.push('сила '+h(r.power)+'/5');
+  if(has(r.strength))p.push(h(r.strength)+' ул.');
+  if(has(r.mites))p.push('клещ '+h(r.mites)+'/5');
+  if(has(r.frames))p.push(h(r.frames)+' '+plural(+r.frames,'рамка','рамки','рамок'));
+  if(has(r.supers))p.push(+r.supers>0?'магазинов: '+h(r.supers):'без магазина');
+  if(has(r.brood))p.push('расплод '+h(r.brood)+' рам.');
+  if(has(r.feed))p.push('корм '+h(r.feed)+' кг');
   if(r.queen)p.push('матка: '+QUEEN[r.queen]);
-  if(r.honey!=='')p.push('мёд '+h(r.honey)+' кг');
+  if(has(r.honey))p.push('мёд '+h(r.honey)+' кг');
+  if(has(r.newQueen))p.push('новая матка '+h(r.newQueen)+' г.');
   return p.join(' · ');
+}
+function recBadges(r){
+  var a=r.acts&&r.acts.length?r.acts.map(function(k){return ACTS[k];}):(r.kind?[KINDS[r.kind]]:['Запись']);
+  return a.map(function(t){return '<span class="badge">'+t+'</span>';}).join('');
 }
 function renderJournal(){
   var box=$('journal'),td=today(),y=td.getFullYear();
@@ -280,30 +306,29 @@ function renderJournal(){
   if(!hv){
     st.open=null;
     var honey=0;st.recs.forEach(function(r){if(r.date.slice(0,4)===String(y)&&r.honey!=='')honey+=parseFloat(r.honey)||0;});
-    var html='<h2>Журнал пасеки <small>'+st.hives.length+' '+plural(st.hives.length,'семья','семьи','семей')+
+    var html='<h2>Журнал пасеки <small>'+st.hives.length+' '+plural(st.hives.length,'улей','улья','ульев')+
       (honey?' · мёда за '+y+': '+(Math.round(honey*10)/10)+' кг':'')+'</small></h2>'+
-      '<div class="row"><button class="btn" data-act="addHive">＋ Добавить улей</button></div>';
-    if(!st.hives.length)html+='<p class="empty">Пока нет ни одного улья. Добавьте улей и записывайте после каждого осмотра силу семьи, расплод, корма и обработки — журнал покажет, как семья развивается.</p>';
-    html+=st.hives.map(function(x){
-      var recs=hiveRecs(x.id),last=recs[0],ago=last?days(parseIso(last.date),td):null;
-      return '<div class="card hive" data-act="openHive" data-id="'+x.id+'" role="button" tabindex="0">'+
+      '<div class="row"><button class="btn" data-act="addHive">＋ Добавить ульи</button></div>';
+    if(!st.hives.length)html+='<p class="empty">Пока нет ни одного улья. Добавьте ульи по номерам — сразу один или целую пасеку. Потом заходите в улей и отмечайте осмотр, силу семьи, клеща, рамки и магазины.</p>';
+    html+='<div class="hgrid">'+st.hives.slice().sort(function(a,b){return hiveNum(a)-hiveNum(b)||String(a.name).localeCompare(String(b.name),'ru');}).map(function(x){
+      var recs=hiveRecs(x.id),last=recs[0],ago=last?days(parseIso(last.date),td):null,p=lastVal(recs,'power');
+      return '<div class="card hive htile" data-act="openHive" data-id="'+x.id+'" role="button" tabindex="0">'+
         '<div class="t-title">'+h(x.name)+'</div>'+
-        '<div class="t-meta">'+(x.type?'<span>'+h(x.type)+'</span>':'')+(x.queenYear?'<span>матка '+h(x.queenYear)+' г.</span>':'')+
-        '<span>'+(last?'последняя запись: '+fmt(parseIso(last.date))+(ago>0?' ('+nDays(ago)+' назад)':' (сегодня)'):'записей нет')+'</span></div>'+
-        indicators(recs)+'</div>';
-    }).join('');
+        '<div class="hint">'+(has(p)?'сила '+h(p)+'/5':'сила —')+'</div>'+
+        '<div class="hint">'+(last?(ago>0?nDays(ago)+' назад':'сегодня'):'нет записей')+'</div></div>';
+    }).join('')+'</div>';
     box.innerHTML=html;return;
   }
   var recs=hiveRecs(hv.id);
   box.innerHTML='<div class="row"><button class="link" data-act="back">← Все ульи</button></div>'+
     '<h2 style="margin-top:6px">'+h(hv.name)+'</h2>'+
-    '<div class="t-meta">'+(hv.type?'<span>'+h(hv.type)+'</span>':'')+(hv.queenYear?'<span>матка '+h(hv.queenYear)+' г.</span>':'')+'</div>'+
+    '<div class="t-meta">'+(hv.type?'<span>'+h(hv.type)+'</span>':'')+queenLbl(hv)+'</div>'+
     (hv.note?'<p class="hint">'+h(hv.note)+'</p>':'')+indicators(recs)+
     '<div class="row"><button class="btn" data-act="addRec" data-id="'+hv.id+'">＋ Запись</button>'+
     '<button class="btn sec" data-act="remindHive" data-id="'+hv.id+'">Напомнить об осмотре</button></div>'+
     (recs.length?recs.map(function(r){
       var line=recLine(r);
-      return '<div class="card rec"><div class="t-meta"><b>'+fmtY(parseIso(r.date))+'</b><span class="badge">'+KINDS[r.kind]+'</span></div>'+
+      return '<div class="card rec"><div class="t-meta"><b>'+fmtY(parseIso(r.date))+'</b>'+recBadges(r)+'</div>'+
         (line?'<div class="recline">'+line+'</div>':'')+(r.text?'<div class="t-text" style="margin-top:4px">'+h(r.text)+'</div>':'')+
         '<div><button class="link danger" data-act="delRec" data-id="'+r.id+'">Удалить запись</button></div></div>';
     }).join(''):'<p class="empty">Записей пока нет. Нажмите «＋ Запись» после осмотра.</p>')+
@@ -344,20 +369,74 @@ function hiveDlg(x){
       save('hives',st.hives);
     });
 }
+function chk(n){var el=$('dlgForm').elements[n];return !!(el&&el.checked);}
+function chips(name,n){
+  var o='<div class="chips">';
+  for(var i=1;i<=n;i++)o+='<label><input type="radio" name="'+name+'" value="'+i+'"><span>'+i+'</span></label>';
+  return o+'</div>';
+}
+function numOpts(n,sel,empty){
+  var o=empty?'<option value="">—</option>':'';
+  for(var i=1;i<=n;i++)o+='<option value="'+i+'"'+(String(sel)===String(i)?' selected':'')+'>'+i+'</option>';
+  return o;
+}
 function recDlg(hid){
-  openDlg('Запись в журнал',
-    '<div class="grid2">'+field('Дата','<input name="date" type="date" required value="'+iso(today())+'">')+
-    field('Что делали','<select name="kind">'+Object.keys(KINDS).map(function(k){return '<option value="'+k+'">'+KINDS[k]+'</option>';}).join('')+'</select>')+
-    field('Сила, улочек','<input name="strength" type="number" min="0" max="40" step="1" inputmode="numeric">')+
+  var recs=hiveRecs(hid),fr=lastVal(recs,'frames'),su=lastVal(recs,'supers'),hasSu=has(su)&&+su>0,y=today().getFullYear();
+  openDlg('Запись: '+h(hive(hid).name),
+    field('Дата','<input name="date" type="date" required value="'+iso(today())+'">')+
+    '<div class="flab">Что сделано</div><div class="chips wide">'+Object.keys(ACTS).map(function(k){
+      return '<label><input type="checkbox" name="act_'+k+'"'+(k==='check'?' checked':'')+'><span>'+ACTS[k]+'</span></label>';}).join('')+'</div>'+
+    '<div id="qcBox" hidden>'+field('Год новой матки','<input name="newQueen" type="number" min="2015" max="2100" value="'+y+'">')+'</div>'+
+    '<div class="flab">Сила семьи: 1 — слабая, 5 — очень сильная</div>'+chips('power',5)+
+    '<div class="flab">Заклещёванность: 1 — почти нет, 5 — очень сильная</div>'+chips('mites',5)+
+    field('Количество рамок','<select name="frames">'+numOpts(30,fr,true)+'</select>')+
+    '<label class="cbl"><input type="checkbox" name="hasSuper"'+(hasSu?' checked':'')+'> Установлен магазин</label>'+
+    '<div id="suBox"'+(hasSu?'':' hidden')+'>'+field('Сколько магазинов','<select name="supers">'+numOpts(6,hasSu?su:1,false)+'</select>')+'</div>'+
+    '<details class="more"><summary>Дополнительно: расплод, корм, мёд, матка</summary><div class="grid2">'+
     field('Расплод, рамок','<input name="brood" type="number" min="0" max="30" step="0.5" inputmode="decimal">')+
     field('Корм, кг','<input name="feed" type="number" min="0" max="80" step="0.5" inputmode="decimal">')+
-    field('Отобрано мёда, кг','<input name="honey" type="number" min="0" max="200" step="0.5" inputmode="decimal">')+'</div>'+
+    field('Отобрано мёда, кг','<input name="honey" type="number" min="0" max="200" step="0.5" inputmode="decimal">')+
     field('Матка','<select name="queen">'+Object.keys(QUEEN).map(function(k){return '<option value="'+k+'">'+cap(QUEEN[k])+'</option>';}).join('')+'</select>')+
-    field('Заметка','<textarea name="text" rows="3" maxlength="600" placeholder="Что увидели, что сделали, чем обработали"></textarea>'),
+    '</div></details>'+
+    field('Заметка','<textarea name="text" rows="2" maxlength="600" placeholder="Что увидели, что сделали, чем обработали"></textarea>'),
     function(){
       if(!val('date'))return 'Укажите дату.';
-      st.recs.push({id:uid(),hive:hid,date:val('date'),kind:val('kind'),strength:val('strength'),brood:val('brood'),feed:val('feed'),honey:val('honey'),queen:val('queen'),text:val('text')});
-      save('recs',st.recs);
+      var acts=Object.keys(ACTS).filter(function(k){return chk('act_'+k);});
+      var r={id:uid(),hive:hid,date:val('date'),acts:acts,power:val('power'),mites:val('mites'),frames:val('frames'),
+        supers:chk('hasSuper')?val('supers'):'0',brood:val('brood'),feed:val('feed'),honey:val('honey'),queen:val('queen'),text:val('text')};
+      if(chk('act_queenChange')&&val('newQueen')){
+        r.newQueen=val('newQueen');
+        var hv=hive(hid);hv.queenYear=r.newQueen;save('hives',st.hives);
+      }
+      st.recs.push(r);save('recs',st.recs);
+    });
+}
+$('dlgForm').addEventListener('change',function(e){
+  var n=e.target&&e.target.name;
+  if(n==='hasSuper'&&$('suBox'))$('suBox').hidden=!e.target.checked;
+  if(n==='act_queenChange'&&$('qcBox'))$('qcBox').hidden=!e.target.checked;
+});
+function nextNum(){var m=0;st.hives.forEach(function(x){var k=hiveNum(x);if(k<1e9&&k>m)m=k;});return m+1;}
+function bulkDlg(){
+  var n=nextNum();
+  openDlg('Добавить ульи',
+    '<p class="hint">Укажите номера — ульи создадутся сразу все. Для одного улья поставьте одинаковые номера.</p><div class="grid2">'+
+    field('С номера','<input name="from" type="number" min="1" max="9999" step="1" inputmode="numeric" required value="'+n+'">')+
+    field('По номер','<input name="to" type="number" min="1" max="9999" step="1" inputmode="numeric" required value="'+n+'">')+
+    field('Тип улья','<input name="type" type="text" maxlength="30" placeholder="Дадан, Рута, лежак">')+
+    field('Год матки','<input name="queenYear" type="number" min="2015" max="2100">')+'</div>'+
+    '<p class="hint">Тип и год матки запишутся во все добавляемые ульи; потом их можно поправить в каждом улье.</p>',
+    function(){
+      var a=parseInt(val('from'),10),b=parseInt(val('to'),10);
+      if(!(a>=1)||!(b>=a))return 'Проверьте номера: «по» должен быть не меньше «с».';
+      if(b-a+1>300)return 'За один раз можно добавить не больше 300 ульев.';
+      var names={},added=0;st.hives.forEach(function(x){names[x.name]=1;});
+      for(var i=a;i<=b;i++){
+        var nm='№ '+i;if(names[nm])continue;
+        st.hives.push({id:uid()+'-'+i,created:iso(today()),name:nm,type:val('type'),queenYear:val('queenYear'),note:''});added++;
+      }
+      if(!added)return 'Ульи с такими номерами уже есть.';
+      save('hives',st.hives);
     });
 }
 function customDlg(c,preset){
@@ -519,7 +598,7 @@ var ACT={
     $('paneM').hidden=id!=='m';$('paneY').hidden=id!=='y';
     Array.prototype.forEach.call($('calSeg').children,function(b){b.classList.toggle('on',b.getAttribute('data-id')===id);});
   },
-  addHive:function(){hiveDlg();},
+  addHive:function(){bulkDlg();},
   editHive:function(id){hiveDlg(hive(id));},
   openHive:function(id){st.open=id;renderJournal();window.scrollTo(0,0);},
   back:function(){st.open=null;renderJournal();},
