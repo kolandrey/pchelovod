@@ -3,11 +3,11 @@
 (function(){
 'use strict';
 var W=360,H=460;                         // логический размер поля
-var HIVE={x:134,y:312},HS=.82;                  // точка земли под ульем
-var HOME={x:226,y:322};                  // где стоит пчеловод (ступни)
+var HIVE={x:142,y:304},HS=.44,KS=1.2;                  // точка земли под ульем
+var HOME={x:212,y:330};                  // где стоит пчеловод (ступни)
 var SHOWN=[[78,114],[282,114],[86,386],[274,386]];   // где голова медведя, когда он вылез
 var CORN=[[0,0],[W,0],[0,H],[W,H]];
-var JARS=[[88,316],[181,317],[100,323]];
+var JARS=[[110,306],[174,307],[99,313]];
 var LS='pch.game.';
 function lget(n,d){try{var v=localStorage.getItem(LS+n);return v==null?d:JSON.parse(v);}catch(e){return d;}}
 function lset(n,v){try{localStorage.setItem(LS+n,JSON.stringify(v));}catch(e){}}
@@ -179,14 +179,14 @@ function drawHive(){
   c.restore();
 }
 function drawSign(){
-  var c=ctx,x=180,y=343,w=128,h=21,gr;
+  var c=ctx,x=180,y=441,w=176,h=27,gr;
   c.fillStyle='rgba(30,60,20,.22)';ell(c,x,y+h/2+3,w/2,4);c.fill();
   c.fillStyle='#b5371f';c.beginPath();c.moveTo(x-w/2-12,y-h/2+4);c.lineTo(x-w/2+6,y-h/2+4);c.lineTo(x-w/2+6,y+h/2+4);c.lineTo(x-w/2-12,y+h/2+4);c.lineTo(x-w/2-5,y+4);c.closePath();c.fill();
   c.beginPath();c.moveTo(x+w/2+12,y-h/2+4);c.lineTo(x+w/2-6,y-h/2+4);c.lineTo(x+w/2-6,y+h/2+4);c.lineTo(x+w/2+12,y+h/2+4);c.lineTo(x+w/2+5,y+4);c.closePath();c.fill();
   gr=c.createLinearGradient(0,y-h/2,0,y+h/2);gr.addColorStop(0,'#fffaf0');gr.addColorStop(1,'#f3e3bd');
   c.fillStyle=gr;rr(c,x-w/2,y-h/2,w,h,6);c.fill();c.strokeStyle='#c98a12';c.lineWidth=1.6;c.stroke();
   c.strokeStyle='rgba(201,138,18,.45)';c.lineWidth=.8;rr(c,x-w/2+3,y-h/2+3,w-6,h-6,4);c.stroke();
-  c.fillStyle='#5a3a1e';c.font='bold 11px Georgia,serif';c.textAlign='center';c.textBaseline='middle';c.fillText('УСАДЬБА ПЛЕТНЁВО',x,y+.5);
+  c.fillStyle='#5a3a1e';c.font='bold 15px Georgia,serif';c.textAlign='center';c.textBaseline='middle';c.fillText('УСАДЬБА ПЛЕТНЁВО',x,y+.5);
 }
 function drawBee(x,y,t,dir){
   var c=ctx;c.save();c.translate(x,y);c.scale(dir,1);
@@ -198,7 +198,7 @@ function drawBee(x,y,t,dir){
 function drawBees(dt){
   var sp=1+g.angry*2.2,i,b;
   for(i=0;i<bees.length;i++){b=bees[i];b.a+=b.s*dt*sp;b.h+=dt*3;
-    var r=b.r*(1+g.angry*.5),x=HIVE.x+Math.cos(b.a)*r,y=HIVE.y-44+Math.sin(b.a)*r*b.ry+Math.sin(b.h)*4;
+    var r=b.r*.62*(1+g.angry*.5),x=HIVE.x+Math.cos(b.a)*r,y=HIVE.y-26+Math.sin(b.a)*r*b.ry+Math.sin(b.h)*4;
     drawBee(x,y,g.time+i,(-Math.sin(b.a)*b.s)>0?1:-1);}
 }
 function drawClouds(dt){
@@ -259,11 +259,11 @@ function star(c,x,y,r,col){c.save();c.translate(x,y);c.fillStyle=col;c.beginPath
 function keeperPose(){
   var sw=g.swing,x=HOME.x,y=HOME.y,flip=g.flip,ang=-1.2+Math.sin(g.time*2.2)*.05,arc=null;
   if(sw){
-    var B=SHOWN[sw.c],sx0=HOME.x,sy0=HOME.y-52,dx=sx0-B[0],dy=sy0-B[1],dl=Math.sqrt(dx*dx+dy*dy);
-    var tx=B[0]+dx/dl*86,ty=B[1]+dy/dl*86+52;
+    var B=SHOWN[sw.c],sx0=HOME.x,sy0=HOME.y-52*KS,dx=sx0-B[0],dy=sy0-B[1],dl=Math.sqrt(dx*dx+dy*dy);
+    var tx=B[0]+dx/dl*86*KS,ty=B[1]+dy/dl*86*KS+52*KS;
     var t=sw.t,s=t<.11?easeOut(t/.11):t<.27?1:Math.max(0,1-(t-.27)/.22);
     x=HOME.x+(tx-HOME.x)*s;y=HOME.y+(ty-HOME.y)*s;flip=B[0]<HOME.x;
-    var th=Math.atan2(B[1]-(y-52),Math.abs(B[0]-x)),q=easeOut(clamp(t/.13,0,1)),back=clamp((t-.3)/.19,0,1);
+    var th=Math.atan2(B[1]-(y-52*KS),Math.abs(B[0]-x)),q=easeOut(clamp(t/.13,0,1)),back=clamp((t-.3)/.19,0,1);
     var a0=th-1.25,a1=th+.12;ang=a0+(a1-a0)*q;ang=ang+(-1.2-ang)*back;
     if(t<.22)arc={a0:a0,a1:ang,al:1-t/.22};
   }
@@ -272,7 +272,7 @@ function keeperPose(){
 function drawKeeper(P){
   var c=ctx,i;c.save();c.translate(P.x,P.y);
   c.fillStyle='rgba(30,60,20,.25)';ell(c,0,2,21,6);c.fill();
-  if(P.flip)c.scale(-1,1);
+  c.scale(P.flip?-KS:KS,KS);
   // ноги и сапоги
   c.fillStyle='#f1ebdc';c.strokeStyle='#c9bfa6';c.lineWidth=1;rr(c,-10,-31,9.5,24,3);c.fill();c.stroke();rr(c,1,-31,9.5,24,3);c.fill();c.stroke();
   c.fillStyle='#4a3320';rr(c,-12,-9,12,9,3);c.fill();rr(c,0,-9,13,9,3);c.fill();c.fillStyle='#2f1f12';c.fillRect(-12,-2,12,2);c.fillRect(0,-2,13,2);
@@ -409,9 +409,9 @@ function draw(dt){
   drawHive();
   for(i=0;i<g.lives&&i<3;i++)drawJar(JARS[i][0],JARS[i][1],1);
   drawBees(dt);
-  drawSign();
   if(!behind)drawKeeper(P);
   c.drawImage(fg,0,0,W,H);
+  drawSign();
   drawFx(dt);
   drawHud();
 }
