@@ -306,14 +306,17 @@ function renderJournal(){
   if(!hv){
     st.open=null;
     var honey=0;st.recs.forEach(function(r){if(r.date.slice(0,4)===String(y)&&r.honey!=='')honey+=parseFloat(r.honey)||0;});
+    var nbad=st.hives.filter(function(x){return x.problem;}).length;
     var html='<h2>Журнал пасеки <small>'+st.hives.length+' '+plural(st.hives.length,'улей','улья','ульев')+
+      (nbad?' · <span class="badcount">проблемных: '+nbad+'</span>':'')+
       (honey?' · мёда за '+y+': '+(Math.round(honey*10)/10)+' кг':'')+'</small></h2>'+
       '<div class="row"><button class="btn" data-act="addHive">＋ Добавить ульи</button></div>';
     if(!st.hives.length)html+='<p class="empty">Пока нет ни одного улья. Добавьте ульи по номерам — сразу один или целую пасеку. Потом заходите в улей и отмечайте осмотр, силу семьи, клеща, рамки и магазины.</p>';
     html+='<div class="hgrid">'+st.hives.slice().sort(function(a,b){return hiveNum(a)-hiveNum(b)||String(a.name).localeCompare(String(b.name),'ru');}).map(function(x){
       var recs=hiveRecs(x.id),last=recs[0],ago=last?days(parseIso(last.date),td):null,p=lastVal(recs,'power');
-      return '<div class="card hive htile" data-act="openHive" data-id="'+x.id+'" role="button" tabindex="0">'+
+      return '<div class="card hive htile'+(x.problem?' bad':'')+'" data-act="openHive" data-id="'+x.id+'" role="button" tabindex="0">'+
         '<div class="t-title">'+h(x.name)+'</div>'+
+        (x.problem?'<div class="badtag">проблемный</div>':'')+
         '<div class="hint">'+(has(p)?'сила '+h(p)+'/5':'сила —')+'</div>'+
         '<div class="hint">'+(last?(ago>0?nDays(ago)+' назад':'сегодня'):'нет записей')+'</div></div>';
     }).join('')+'</div>';
@@ -328,6 +331,7 @@ function renderJournal(){
     '<h2 style="margin-top:6px">'+h(hv.name)+'</h2>'+
     '<div class="t-meta">'+(hv.type?'<span>'+h(hv.type)+'</span>':'')+queenLbl(hv)+'</div>'+
     (hv.note?'<p class="hint">'+h(hv.note)+'</p>':'')+indicators(recs)+
+    '<label class="pbl'+(hv.problem?' on':'')+'"><input type="checkbox" data-problem="'+hv.id+'"'+(hv.problem?' checked':'')+'> Проблемный улей</label>'+
     recFormHtml(hv,recs)+
     '<div class="row">'+
     '<button class="btn sec" data-act="remindHive" data-id="'+hv.id+'">Напомнить об осмотре</button></div>'+
@@ -433,6 +437,13 @@ $('journal').addEventListener('submit',function(e){
   st.recs.push(r);save('recs',st.recs);
   st.flash='Запись за '+fmt(parseIso(r.date))+' сохранена.';
   renderJournal();window.scrollTo(0,0);
+});
+$('journal').addEventListener('change',function(e){
+  var el=e.target,id=el&&el.getAttribute&&el.getAttribute('data-problem');
+  if(!id)return;
+  var hv=hive(id);if(!hv)return;
+  hv.problem=el.checked;save('hives',st.hives);
+  el.parentNode.classList.toggle('on',el.checked); // без перерисовки, чтобы не сбросить начатую запись
 });
 function neighbor(id,step){
   var hs=st.hives.slice().sort(function(a,b){return hiveNum(a)-hiveNum(b)||String(a.name).localeCompare(String(b.name),'ru');});
