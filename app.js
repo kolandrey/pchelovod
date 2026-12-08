@@ -618,7 +618,9 @@ function go(v){
   Array.prototype.forEach.call(document.querySelectorAll('nav button'),function(x){x.classList.toggle('on',x.getAttribute('data-v')===v);});
   Array.prototype.forEach.call(document.querySelectorAll('main section'),function(s){s.className=s.id==='v-'+v?'on':'';});
   if(v==='month')renderMonths();
+  document.body.classList.toggle('g',v==='game');
   window.scrollTo(0,0);
+  if(window.PchGame){if(v==='game')window.PchGame.show();else window.PchGame.hide();}
 }
 var zs=$('zone');
 zs.innerHTML=ZONES.map(function(z){return '<option value="'+z.id+'">'+z.name+'</option>';}).join('');
