@@ -329,7 +329,7 @@ function renderJournal(){
   }
   var recs=hiveRecs(hv.id);
   var prev=neighbor(hv.id,-1),next=neighbor(hv.id,1),flash=st.flash;st.flash=null;
-  box.innerHTML='<div class="row hnav"><button class="link" data-act="back">← Все ульи</button><span class="hnav-r">'+
+  box.innerHTML='<div class="row hnav"><button class="btn back" data-act="back">← Все ульи</button><span class="hnav-r">'+
     (prev?'<button class="btn sec" data-act="openHive" data-id="'+prev.id+'">‹ '+h(prev.name)+'</button>':'')+
     (next?'<button class="btn sec" data-act="openHive" data-id="'+next.id+'">'+h(next.name)+' ›</button>':'')+'</span></div>'+
     (flash?'<p class="flash" role="status">'+h(flash)+'</p>':'')+
@@ -347,7 +347,8 @@ function renderJournal(){
         '<div><button class="link danger" data-act="delRec" data-id="'+r.id+'">Удалить запись</button></div></div>';
     }).join(''):'<p class="empty">Записей пока нет.</p>')+
     '<div class="row" style="margin-top:18px"><button class="btn sec" data-act="editHive" data-id="'+hv.id+'">Изменить улей</button>'+
-    '<button class="link danger" data-act="delHive" data-id="'+hv.id+'">Удалить улей</button></div>';
+    '<button class="link danger" data-act="delHive" data-id="'+hv.id+'">Удалить улей</button></div>'+
+    '<button class="btn back wide" data-act="back">← Вернуться ко всем ульям</button>';
 }
 
 // ---- окно ввода ----

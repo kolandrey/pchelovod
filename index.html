@@ -98,7 +98,9 @@ section{display:none} section.on{display:block}
 .chips.g9{display:grid;gap:5px;grid-template-columns:repeat(9,1fr)}
 .chips.g9 span{min-width:0;padding:0}
 .chips.g5 span,.chips.g6 span,.chips.g7 span{min-width:0;padding:0 2px}
-.hnav{justify-content:space-between;margin-top:14px}
+.hnav{justify-content:space-between;margin-top:14px;flex-wrap:wrap;gap:8px}
+.btn.back{background:var(--brown);color:#fff;font-size:16px;box-shadow:0 2px 6px rgba(58,36,19,.3)}
+.btn.back.wide{display:flex;width:100%;margin-top:18px;min-height:50px}
 .hnav-r{display:flex;gap:8px}
 .hnav .btn{min-height:40px;padding:6px 12px}
 .flash{background:#dcebc6;color:#3d5c17;border-radius:10px;padding:10px 14px;margin:8px 0;font-weight:600}
